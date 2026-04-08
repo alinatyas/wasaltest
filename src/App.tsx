@@ -47,6 +47,7 @@ const App = () => (
             <Route path="/onboarding/otp" element={<OTPVerify />} />
             <Route path="/onboarding/success" element={<OnboardingSuccess />} />
             <Route path="/find-wasal" element={<FindWasal />} />
+            <Route path="/geo-discovery" element={<GeoDiscovery />} />
             <Route path="/join-wasal/:id" element={<JoinWasal />} />
             <Route path="/create-wasal" element={<CreateWasal />} />
             <Route path="/home" element={<HomePage />} />
