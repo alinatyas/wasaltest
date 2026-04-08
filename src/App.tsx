@@ -12,6 +12,7 @@ import PhoneEntry from "./pages/onboarding/PhoneEntry";
 import OTPVerify from "./pages/onboarding/OTPVerify";
 import OnboardingSuccess from "./pages/onboarding/OnboardingSuccess";
 import FindWasal from "./pages/FindWasal";
+import GeoDiscovery from "./pages/GeoDiscovery";
 import JoinWasal from "./pages/JoinWasal";
 import CreateWasal from "./pages/CreateWasal";
 import HomePage from "./pages/HomePage";
