@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Bell, Settings, Heart, Calendar, HandHelping, Image, Shield } from "lucide-react";
+import { Bell, Settings, Heart, Calendar, HandHelping, Image, Shield, MapPin } from "lucide-react";
 import BottomNav from "@/components/BottomNav";
 import { mockAnnouncements, mockPrayerTimes } from "@/data/mockData";
 
@@ -55,8 +55,8 @@ const HomePage = () => {
         {/* Quick Actions */}
         <div className="mx-4 mt-4 grid grid-cols-4 gap-2">
           {[
+            { icon: MapPin, label: "Discover", path: "/geo-discovery", color: "bg-accent/15 text-accent" },
             { icon: HandHelping, label: "Services", path: "/services", color: "bg-primary/10 text-primary" },
-            { icon: Calendar, label: "Events", path: "/events", color: "bg-accent/15 text-accent" },
             { icon: Image, label: "Media", path: "/media", color: "bg-primary/10 text-primary" },
             { icon: Shield, label: "Admin", path: "/admin", color: "bg-destructive/10 text-destructive" },
           ].map((action) => (

@@ -12,6 +12,7 @@ import PhoneEntry from "./pages/onboarding/PhoneEntry";
 import OTPVerify from "./pages/onboarding/OTPVerify";
 import OnboardingSuccess from "./pages/onboarding/OnboardingSuccess";
 import FindWasal from "./pages/FindWasal";
+import GeoDiscovery from "./pages/GeoDiscovery";
 import JoinWasal from "./pages/JoinWasal";
 import CreateWasal from "./pages/CreateWasal";
 import HomePage from "./pages/HomePage";
@@ -46,6 +47,7 @@ const App = () => (
             <Route path="/onboarding/otp" element={<OTPVerify />} />
             <Route path="/onboarding/success" element={<OnboardingSuccess />} />
             <Route path="/find-wasal" element={<FindWasal />} />
+            <Route path="/geo-discovery" element={<GeoDiscovery />} />
             <Route path="/join-wasal/:id" element={<JoinWasal />} />
             <Route path="/create-wasal" element={<CreateWasal />} />
             <Route path="/home" element={<HomePage />} />
