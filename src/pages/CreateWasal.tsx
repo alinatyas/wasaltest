@@ -1,0 +1,119 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import AppHeader from "@/components/AppHeader";
+import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2 } from "lucide-react";
+
+const types = [
+  { id: "mosque", label: "Mosque", icon: Landmark },
+  { id: "majlis", label: "Majlis", icon: Users },
+  { id: "social", label: "Social Center", icon: Building2 },
+  { id: "residential", label: "Residential", icon: HomeIcon },
+];
+
+const CreateWasal = () => {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+  const [selectedType, setSelectedType] = useState("");
+  const [name, setName] = useState("");
+  const [membership, setMembership] = useState("");
+
+  if (step === 3) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <AppHeader title="Wasal Created" />
+        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
+          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-4 animate-fade-in">
+            <CheckCircle2 size={44} className="text-primary" />
+          </div>
+          <h2 className="text-xl font-bold mb-2">"{name}" is Live!</h2>
+          <p className="text-muted-foreground text-sm mb-8">Your community is ready. Start inviting neighbors!</p>
+          <Button onClick={() => navigate("/home")} className="w-full py-6 rounded-xl text-base font-semibold">
+            Go to Home
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-background">
+      <AppHeader title="Create Wasal" showBack />
+      <div className="flex-1 px-5 pt-6">
+        {/* Progress */}
+        <div className="flex gap-2 mb-6">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`flex-1 h-1.5 rounded-full ${i <= step ? "bg-primary" : "bg-border"}`} />
+          ))}
+        </div>
+
+        {step === 0 && (
+          <div className="animate-fade-in">
+            <h2 className="text-lg font-bold mb-1">What type of community?</h2>
+            <p className="text-sm text-muted-foreground mb-6">Choose the category that best fits</p>
+            <div className="grid grid-cols-2 gap-3">
+              {types.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setSelectedType(t.id)}
+                  className={`p-5 rounded-xl border flex flex-col items-center gap-2 transition-all ${
+                    selectedType === t.id ? "border-primary bg-primary/10" : "border-border bg-card"
+                  }`}
+                >
+                  <t.icon size={28} className={selectedType === t.id ? "text-primary" : "text-muted-foreground"} />
+                  <span className="text-sm font-medium">{t.label}</span>
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => setStep(1)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={!selectedType}>
+              Next
+            </Button>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="animate-fade-in">
+            <h2 className="text-lg font-bold mb-1">Name your community</h2>
+            <p className="text-sm text-muted-foreground mb-6">Choose a clear, recognizable name</p>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Al-Noor Community" className="rounded-xl h-12 mb-4" />
+            <h3 className="text-sm font-medium mb-2">Membership Type</h3>
+            <div className="space-y-2 mb-6">
+              {["Open — Anyone can join", "Approval — Admin must approve", "Invite Only — By invitation"].map((opt) => (
+                <button
+                  key={opt}
+                  onClick={() => setMembership(opt)}
+                  className={`w-full p-3 rounded-xl border text-left text-sm transition-all ${
+                    membership === opt ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-card"
+                  }`}
+                >
+                  {opt}
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => setStep(2)} className="w-full py-6 rounded-xl text-base font-semibold" disabled={!name || !membership}>
+              Next
+            </Button>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="animate-fade-in">
+            <h2 className="text-lg font-bold mb-1">Contact & Location</h2>
+            <p className="text-sm text-muted-foreground mb-6">Help members find and reach you</p>
+            <div className="space-y-4">
+              <Input placeholder="Contact phone" className="rounded-xl h-12" />
+              <Input placeholder="Zone / District" className="rounded-xl h-12" />
+              <Input placeholder="Address (optional)" className="rounded-xl h-12" />
+            </div>
+            <Button onClick={() => setStep(3)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold">
+              Create Wasal
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default CreateWasal;
