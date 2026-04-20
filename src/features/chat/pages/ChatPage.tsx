@@ -1,38 +1,55 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
-import { mockChats } from "@/data/mock";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { messagesService, type ConversationSummary } from "@/services/messages";
 import { toChatThread } from "@/shared/constants/routes";
 
 const ChatPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const [convs, setConvs] = useState<ConversationSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    messagesService.listMyConversations(user.id).then((rows) => {
+      if (cancelled) return;
+      setConvs(rows.sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? "")));
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [user]);
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <AppHeader title="Chats" rightAction={<Plus size={20} />} />
+      <AppHeader title="Chats" />
       <div className="flex-1 overflow-y-auto scrollbar-hide">
-        {mockChats.map((chat) => (
+        {loading && <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>}
+        {!loading && convs.length === 0 && (
+          <div className="flex flex-col items-center justify-center pt-20 px-8 text-center">
+            <MessageCircle size={36} className="text-muted-foreground mb-3" />
+            <p className="text-sm font-medium">No conversations yet</p>
+            <p className="text-xs text-muted-foreground mt-1">Start a chat from a member's profile.</p>
+          </div>
+        )}
+        {convs.map((c) => (
           <button
-            key={chat.id}
-            onClick={() => navigate(toChatThread(chat.id))}
+            key={c.id}
+            onClick={() => navigate(toChatThread(c.id))}
             className="w-full flex items-center gap-3 px-4 py-3 border-b border-border text-left active:bg-secondary/50 transition-colors"
           >
             <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold text-sm flex-shrink-0">
-              {chat.name.charAt(0)}
+              {(c.other?.display_name ?? "?").charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold text-foreground truncate">{chat.name}</p>
-                <span className="text-[10px] text-muted-foreground">{chat.lastTime}</span>
+                <p className="text-sm font-semibold text-foreground truncate">{c.other?.display_name ?? "Member"}</p>
+                {c.last_at && <span className="text-[10px] text-muted-foreground">{new Date(c.last_at).toLocaleDateString()}</span>}
               </div>
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-muted-foreground truncate">{chat.lastMessage}</p>
-                {chat.unread > 0 && (
-                  <span className="w-5 h-5 bg-primary rounded-full text-primary-foreground text-[10px] font-bold flex items-center justify-center flex-shrink-0">
-                    {chat.unread}
-                  </span>
-                )}
-              </div>
+              <p className="text-xs text-muted-foreground truncate">{c.last_message ?? "No messages yet"}</p>
             </div>
           </button>
         ))}
