@@ -76,7 +76,7 @@ export const messagesService = {
 
     return (parts ?? []).map((p) => {
       const wasalId = (p as unknown as { direct_conversations: { wasal_id: string } }).direct_conversations.wasal_id;
-      const other = (others ?? []).find((o) => o.conversation_id === p.conversation_id) as
+      const other = (others ?? []).find((o) => o.conversation_id === p.conversation_id) as unknown as
         | { profile: ConversationSummary["other"] }
         | undefined;
       const last = lastByConv.get(p.conversation_id);
