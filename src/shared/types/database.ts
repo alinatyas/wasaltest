@@ -1,9 +1,9 @@
 /**
  * Hand-written database types mirroring the Supabase schema.
- * Keep in sync with supabase/migrations/0001_init.sql.
+ * Keep in sync with db/0001_init.sql.
  *
- * If the schema changes, regenerate via:
- *   npx supabase gen types typescript --project-id <id> > src/shared/types/database.ts
+ * Note: Insert/Update use a permissive shape so service code can pass partials
+ * without fighting the type system. Validation lives in the services layer.
  */
 
 export type AccountType = "individual" | "family";
@@ -36,10 +36,9 @@ export interface Wasal {
   admin_contact_email: string | null;
   zone_label: string | null;
   address: string | null;
-  /** Center latitude — display only until polygon support lands. */
   center_lat: number | null;
   center_lng: number | null;
-  /** Placeholder for future GeoJSON polygon. TODO: switch to PostGIS geometry. */
+  /** GeoJSON polygon — placeholder for future PostGIS. */
   boundary_geojson: unknown | null;
   created_by: string;
   created_at: string;
@@ -97,19 +96,25 @@ export interface DirectMessage {
   created_at: string;
 }
 
-// Minimal Database shape required by supabase-js. We omit Insert/Update splits
-// for brevity — services use `unknown as` casts when needed.
+// Generic table shape — uses Row for select, permissive Insert/Update for writes.
+type Table<Row> = {
+  Row: Row;
+  Insert: Record<string, unknown>;
+  Update: Record<string, unknown>;
+  Relationships: [];
+};
+
 export interface Database {
   public: {
     Tables: {
-      profiles: { Row: Profile; Insert: Partial<Profile> & { id: string; display_name: string }; Update: Partial<Profile> };
-      wasals: { Row: Wasal; Insert: Partial<Wasal> & { name: string; gathering_point_type: GatheringPointType; membership_policy: MembershipPolicy; created_by: string }; Update: Partial<Wasal> };
-      wasal_memberships: { Row: WasalMembership; Insert: Partial<WasalMembership> & { wasal_id: string; user_id: string }; Update: Partial<WasalMembership> };
-      wasal_join_requests: { Row: WasalJoinRequest; Insert: Partial<WasalJoinRequest> & { wasal_id: string; user_id: string }; Update: Partial<WasalJoinRequest> };
-      feed_posts: { Row: FeedPost; Insert: Partial<FeedPost> & { wasal_id: string; author_id: string; body: string }; Update: Partial<FeedPost> };
-      direct_conversations: { Row: DirectConversation; Insert: Partial<DirectConversation> & { wasal_id: string }; Update: Partial<DirectConversation> };
-      direct_conversation_participants: { Row: DirectConversationParticipant; Insert: DirectConversationParticipant; Update: Partial<DirectConversationParticipant> };
-      direct_messages: { Row: DirectMessage; Insert: Partial<DirectMessage> & { conversation_id: string; sender_id: string; body: string }; Update: Partial<DirectMessage> };
+      profiles: Table<Profile>;
+      wasals: Table<Wasal>;
+      wasal_memberships: Table<WasalMembership>;
+      wasal_join_requests: Table<WasalJoinRequest>;
+      feed_posts: Table<FeedPost>;
+      direct_conversations: Table<DirectConversation>;
+      direct_conversation_participants: Table<DirectConversationParticipant>;
+      direct_messages: Table<DirectMessage>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -117,6 +122,14 @@ export interface Database {
       is_wasal_admin: { Args: { _wasal_id: string; _user_id: string }; Returns: boolean };
       get_or_create_dm: { Args: { _wasal_id: string; _other_user: string }; Returns: string };
     };
-    Enums: Record<string, never>;
+    Enums: {
+      account_type: AccountType;
+      gathering_point_type: GatheringPointType;
+      membership_policy: MembershipPolicy;
+      wasal_role: WasalRole;
+      membership_status: MembershipStatus;
+      feed_post_type: FeedPostType;
+    };
+    CompositeTypes: Record<string, never>;
   };
 }
