@@ -4,10 +4,12 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import type { ReactNode } from "react";
+import { AuthProvider } from "@/features/auth/AuthProvider";
 
 /**
  * Top-level providers shared by the entire app:
- * - React Query for async data caching (currently unused but ready for API wiring)
+ * - React Query for async data caching
+ * - Auth (Supabase session)
  * - Tooltip context (Radix)
  * - Toast notification systems
  * - React Router
@@ -16,11 +18,15 @@ const queryClient = new QueryClient();
 
 const AppProviders = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>{children}</BrowserRouter>
-    </TooltipProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          {children}
+        </TooltipProvider>
+      </AuthProvider>
+    </BrowserRouter>
   </QueryClientProvider>
 );
 

@@ -5,7 +5,7 @@ import Index from "@/pages/Index";
 import NotFound from "@/pages/NotFound";
 
 import Welcome from "@/features/onboarding/pages/Welcome";
-import PhoneEntry from "@/features/onboarding/pages/PhoneEntry";
+import EmailEntry from "@/features/onboarding/pages/EmailEntry";
 import OTPVerify from "@/features/onboarding/pages/OTPVerify";
 import OnboardingSuccess from "@/features/onboarding/pages/OnboardingSuccess";
 
@@ -30,48 +30,53 @@ import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
 import AdminPoll from "@/features/admin/pages/AdminPoll";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 
+import RequireAuth from "@/features/auth/RequireAuth";
+
 /**
- * Single source of truth for the app's route table.
- * All paths reference {@link ROUTES} so we never duplicate route strings.
+ * All routes in one table. Routes that require a logged-in user are
+ * wrapped in <RequireAuth>. Public routes (welcome + onboarding) are not.
  */
+const guarded = (el: JSX.Element) => <RequireAuth>{el}</RequireAuth>;
+
 const AppRoutes = () => (
   <Routes>
     <Route path={ROUTES.index} element={<Index />} />
 
-    {/* Onboarding */}
+    {/* Public onboarding */}
     <Route path={ROUTES.welcome} element={<Welcome />} />
-    <Route path={ROUTES.onboardingPhone} element={<PhoneEntry />} />
+    <Route path={ROUTES.onboardingPhone} element={<EmailEntry />} />
     <Route path={ROUTES.onboardingOtp} element={<OTPVerify />} />
-    <Route path={ROUTES.onboardingSuccess} element={<OnboardingSuccess />} />
 
-    {/* Community discovery */}
-    <Route path={ROUTES.findWasal} element={<FindWasal />} />
-    <Route path={ROUTES.geoDiscovery} element={<GeoDiscovery />} />
-    <Route path={ROUTES.joinWasal} element={<JoinWasal />} />
-    <Route path={ROUTES.createWasal} element={<CreateWasal />} />
+    {/* Authenticated onboarding (profile setup) */}
+    <Route path={ROUTES.onboardingSuccess} element={guarded(<OnboardingSuccess />)} />
+
+    {/* Community discovery — requires auth */}
+    <Route path={ROUTES.findWasal} element={guarded(<FindWasal />)} />
+    <Route path={ROUTES.geoDiscovery} element={guarded(<GeoDiscovery />)} />
+    <Route path={ROUTES.joinWasal} element={guarded(<JoinWasal />)} />
+    <Route path={ROUTES.createWasal} element={guarded(<CreateWasal />)} />
 
     {/* Main bottom-tab pages */}
-    <Route path={ROUTES.home} element={<HomePage />} />
-    <Route path={ROUTES.members} element={<MembersPage />} />
-    <Route path={ROUTES.memberProfile} element={<MemberProfile />} />
-    <Route path={ROUTES.events} element={<EventsPage />} />
-    <Route path={ROUTES.createEvent} element={<CreateEvent />} />
-    <Route path={ROUTES.chat} element={<ChatPage />} />
-    <Route path={ROUTES.chatThread} element={<ChatThread />} />
-    <Route path={ROUTES.profile} element={<ProfilePage />} />
+    <Route path={ROUTES.home} element={guarded(<HomePage />)} />
+    <Route path={ROUTES.members} element={guarded(<MembersPage />)} />
+    <Route path={ROUTES.memberProfile} element={guarded(<MemberProfile />)} />
+    <Route path={ROUTES.events} element={guarded(<EventsPage />)} />
+    <Route path={ROUTES.createEvent} element={guarded(<CreateEvent />)} />
+    <Route path={ROUTES.chat} element={guarded(<ChatPage />)} />
+    <Route path={ROUTES.chatThread} element={guarded(<ChatThread />)} />
+    <Route path={ROUTES.profile} element={guarded(<ProfilePage />)} />
 
-    {/* Secondary */}
-    <Route path={ROUTES.services} element={<ServicesPage />} />
-    <Route path={ROUTES.createService} element={<CreateService />} />
-    <Route path={ROUTES.media} element={<MediaPage />} />
-    <Route path={ROUTES.welfare} element={<WelfarePage />} />
+    {/* Secondary (still mock for now) */}
+    <Route path={ROUTES.services} element={guarded(<ServicesPage />)} />
+    <Route path={ROUTES.createService} element={guarded(<CreateService />)} />
+    <Route path={ROUTES.media} element={guarded(<MediaPage />)} />
+    <Route path={ROUTES.welfare} element={guarded(<WelfarePage />)} />
 
     {/* Admin */}
-    <Route path={ROUTES.admin} element={<AdminPage />} />
-    <Route path={ROUTES.adminAnnounce} element={<AdminAnnounce />} />
-    <Route path={ROUTES.adminPoll} element={<AdminPoll />} />
+    <Route path={ROUTES.admin} element={guarded(<AdminPage />)} />
+    <Route path={ROUTES.adminAnnounce} element={guarded(<AdminAnnounce />)} />
+    <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
 
-    {/* Catch-all */}
     <Route path="*" element={<NotFound />} />
   </Routes>
 );
