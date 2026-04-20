@@ -12,14 +12,30 @@ const ChatPage = () => {
   const [convs, setConvs] = useState<ConversationSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    messagesService.listMyConversations(user.id).then((rows) => {
-      if (cancelled) return;
-      setConvs(rows.sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? "")));
+    if (!user) {
       setLoading(false);
-    });
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    messagesService
+      .listMyConversations(user.id)
+      .then((rows) => {
+        if (cancelled) return;
+        setConvs(rows.sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? "")));
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("[ChatPage] failed to load conversations", err);
+        setError(err?.message ?? "Failed to load conversations");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => { cancelled = true; };
   }, [user]);
 
