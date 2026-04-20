@@ -1,0 +1,48 @@
+/**
+ * Centralized route definitions.
+ * Use these constants instead of hard-coded strings to keep navigation safe.
+ *
+ * For dynamic routes use the helper functions (e.g. memberProfile(id)).
+ */
+
+export const ROUTES = {
+  index: "/",
+
+  // Onboarding
+  welcome: "/welcome",
+  onboardingPhone: "/onboarding/phone",
+  onboardingOtp: "/onboarding/otp",
+  onboardingSuccess: "/onboarding/success",
+
+  // Community discovery
+  findWasal: "/find-wasal",
+  geoDiscovery: "/geo-discovery",
+  joinWasal: "/join-wasal/:id",
+  createWasal: "/create-wasal",
+
+  // Main app (bottom-nav)
+  home: "/home",
+  members: "/members",
+  memberProfile: "/members/:id",
+  events: "/events",
+  createEvent: "/events/create",
+  chat: "/chat",
+  chatThread: "/chat/:id",
+  profile: "/profile",
+
+  // Secondary
+  services: "/services",
+  createService: "/services/create",
+  media: "/media",
+  welfare: "/welfare",
+
+  // Admin
+  admin: "/admin",
+  adminAnnounce: "/admin/announce",
+  adminPoll: "/admin/poll",
+} as const;
+
+/** Helpers for dynamic params */
+export const toJoinWasal = (id: string) => `/join-wasal/${id}`;
+export const toMemberProfile = (id: string) => `/members/${id}`;
+export const toChatThread = (id: string) => `/chat/${id}`;
