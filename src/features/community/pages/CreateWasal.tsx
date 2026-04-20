@@ -5,37 +5,75 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
+import { wasalsService } from "@/services/wasals";
+import { useAuth } from "@/features/auth/AuthProvider";
+import { useActiveWasal } from "../hooks/useActiveWasal";
+import { toast } from "@/hooks/use-toast";
+import type { GatheringPointType, MembershipPolicy } from "@/shared/types/database";
 
-const COMMUNITY_TYPES = [
+const COMMUNITY_TYPES: { id: GatheringPointType; label: string; icon: typeof Landmark }[] = [
   { id: "mosque", label: "Mosque", icon: Landmark },
   { id: "majlis", label: "Majlis", icon: Users },
-  { id: "social", label: "Social Center", icon: Building2 },
+  { id: "social_center", label: "Social Center", icon: Building2 },
   { id: "residential", label: "Residential", icon: HomeIcon },
-] as const;
+];
 
-const MEMBERSHIP_OPTIONS = [
-  "Open — Anyone can join",
-  "Approval — Admin must approve",
-  "Invite Only — By invitation",
-] as const;
+const MEMBERSHIP_OPTIONS: { id: MembershipPolicy; label: string }[] = [
+  { id: "open", label: "Open — Anyone can join" },
+  { id: "approval", label: "Approval — Admin must approve" },
+  { id: "invite_only", label: "Invite Only — By invitation" },
+];
 
 const TOTAL_STEPS = 3;
 
 const CreateWasal = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { setActive } = useActiveWasal();
   const [step, setStep] = useState(0);
-  const [selectedType, setSelectedType] = useState("");
+  const [createdName, setCreatedName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const [type, setType] = useState<GatheringPointType | "">("");
   const [name, setName] = useState("");
-  const [membership, setMembership] = useState("");
+  const [policy, setPolicy] = useState<MembershipPolicy | "">("");
+  const [phone, setPhone] = useState("");
+  const [zone, setZone] = useState("");
+  const [address, setAddress] = useState("");
+
+  const handleCreate = async () => {
+    if (!user || !type || !policy || !name) return;
+    setSubmitting(true);
+    try {
+      const created = await wasalsService.create(
+        {
+          name,
+          gathering_point_type: type,
+          membership_policy: policy,
+          admin_contact_phone: phone || undefined,
+          zone_label: zone || undefined,
+          address: address || undefined,
+        },
+        user.id,
+      );
+      setActive(created);
+      setCreatedName(created.name);
+      setStep(TOTAL_STEPS);
+    } catch (e) {
+      toast({ title: "Couldn't create Wasal", description: (e as Error).message, variant: "destructive" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   if (step === TOTAL_STEPS) {
-    return <CreatedSuccess name={name} onContinue={() => navigate(ROUTES.home)} />;
+    return <CreatedSuccess name={createdName} onContinue={() => navigate(ROUTES.home)} />;
   }
 
   return (
     <div className="flex flex-col h-full bg-background">
       <AppHeader title="Create Wasal" showBack />
-      <div className="flex-1 px-5 pt-6">
+      <div className="flex-1 px-5 pt-6 overflow-y-auto">
         <ProgressBar current={step} total={TOTAL_STEPS} />
 
         {step === 0 && (
@@ -46,17 +84,17 @@ const CreateWasal = () => {
               {COMMUNITY_TYPES.map((t) => (
                 <button
                   key={t.id}
-                  onClick={() => setSelectedType(t.id)}
+                  onClick={() => setType(t.id)}
                   className={`p-5 rounded-xl border flex flex-col items-center gap-2 transition-all ${
-                    selectedType === t.id ? "border-primary bg-primary/10" : "border-border bg-card"
+                    type === t.id ? "border-primary bg-primary/10" : "border-border bg-card"
                   }`}
                 >
-                  <t.icon size={28} className={selectedType === t.id ? "text-primary" : "text-muted-foreground"} />
+                  <t.icon size={28} className={type === t.id ? "text-primary" : "text-muted-foreground"} />
                   <span className="text-sm font-medium">{t.label}</span>
                 </button>
               ))}
             </div>
-            <Button onClick={() => setStep(1)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={!selectedType}>
+            <Button onClick={() => setStep(1)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={!type}>
               Next
             </Button>
           </div>
@@ -71,17 +109,17 @@ const CreateWasal = () => {
             <div className="space-y-2 mb-6">
               {MEMBERSHIP_OPTIONS.map((opt) => (
                 <button
-                  key={opt}
-                  onClick={() => setMembership(opt)}
+                  key={opt.id}
+                  onClick={() => setPolicy(opt.id)}
                   className={`w-full p-3 rounded-xl border text-left text-sm transition-all ${
-                    membership === opt ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-card"
+                    policy === opt.id ? "border-primary bg-primary/10 text-primary font-medium" : "border-border bg-card"
                   }`}
                 >
-                  {opt}
+                  {opt.label}
                 </button>
               ))}
             </div>
-            <Button onClick={() => setStep(2)} className="w-full py-6 rounded-xl text-base font-semibold" disabled={!name || !membership}>
+            <Button onClick={() => setStep(2)} className="w-full py-6 rounded-xl text-base font-semibold" disabled={!name || !policy}>
               Next
             </Button>
           </div>
@@ -92,12 +130,15 @@ const CreateWasal = () => {
             <h2 className="text-lg font-bold mb-1">Contact & Location</h2>
             <p className="text-sm text-muted-foreground mb-6">Help members find and reach you</p>
             <div className="space-y-4">
-              <Input placeholder="Contact phone" className="rounded-xl h-12" />
-              <Input placeholder="Zone / District" className="rounded-xl h-12" />
-              <Input placeholder="Address (optional)" className="rounded-xl h-12" />
+              <Input placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-xl h-12" />
+              <Input placeholder="Zone / District" value={zone} onChange={(e) => setZone(e.target.value)} className="rounded-xl h-12" />
+              <Input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} className="rounded-xl h-12" />
+              <p className="text-xs text-muted-foreground">
+                Map boundary will be added in a future release.
+              </p>
             </div>
-            <Button onClick={() => setStep(3)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold">
-              Create Wasal
+            <Button onClick={handleCreate} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={submitting}>
+              {submitting ? "Creating…" : "Create Wasal"}
             </Button>
           </div>
         )}
@@ -122,7 +163,7 @@ const CreatedSuccess = ({ name, onContinue }: { name: string; onContinue: () => 
         <CheckCircle2 size={44} className="text-primary" />
       </div>
       <h2 className="text-xl font-bold mb-2">"{name}" is Live!</h2>
-      <p className="text-muted-foreground text-sm mb-8">Your community is ready. Start inviting neighbors!</p>
+      <p className="text-muted-foreground text-sm mb-8">You're the main admin. Start inviting neighbors!</p>
       <Button onClick={onContinue} className="w-full py-6 rounded-xl text-base font-semibold">
         Go to Home
       </Button>
