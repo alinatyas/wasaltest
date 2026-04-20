@@ -44,7 +44,13 @@ const ChatPage = () => {
       <AppHeader title="Chats" />
       <div className="flex-1 overflow-y-auto scrollbar-hide">
         {loading && <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>}
-        {!loading && convs.length === 0 && (
+        {!loading && error && (
+          <div className="px-8 pt-10 text-center">
+            <p className="text-sm font-medium text-destructive">Couldn't load chats</p>
+            <p className="text-xs text-muted-foreground mt-1">{error}</p>
+          </div>
+        )}
+        {!loading && !error && convs.length === 0 && (
           <div className="flex flex-col items-center justify-center pt-20 px-8 text-center">
             <MessageCircle size={36} className="text-muted-foreground mb-3" />
             <p className="text-sm font-medium">No conversations yet</p>
