@@ -16,6 +16,7 @@ import CreateWasal from "@/features/community/pages/CreateWasal";
 import AskQuestion from "@/features/community/pages/AskQuestion";
 
 import HomePage from "@/features/home/pages/HomePage";
+import FeedPostDetail from "@/features/home/pages/FeedPostDetail";
 import MembersPage from "@/features/members/pages/MembersPage";
 import MemberProfile from "@/features/members/pages/MemberProfile";
 import EventsPage from "@/features/events/pages/EventsPage";
@@ -28,6 +29,7 @@ import MediaPage from "@/features/media/pages/MediaPage";
 import WelfarePage from "@/features/welfare/pages/WelfarePage";
 import AdminPage from "@/features/admin/pages/AdminPage";
 import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
+import AdminUpdate from "@/features/admin/pages/AdminUpdate";
 import AdminPoll from "@/features/admin/pages/AdminPoll";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 
@@ -60,6 +62,7 @@ const AppRoutes = () => (
 
     {/* Main bottom-tab pages */}
     <Route path={ROUTES.home} element={guarded(<HomePage />)} />
+    <Route path={ROUTES.feedPost} element={guarded(<FeedPostDetail />)} />
     <Route path={ROUTES.members} element={guarded(<MembersPage />)} />
     <Route path={ROUTES.memberProfile} element={guarded(<MemberProfile />)} />
     <Route path={ROUTES.events} element={guarded(<EventsPage />)} />
@@ -77,6 +80,7 @@ const AppRoutes = () => (
     {/* Admin */}
     <Route path={ROUTES.admin} element={guarded(<AdminPage />)} />
     <Route path={ROUTES.adminAnnounce} element={guarded(<AdminAnnounce />)} />
+    <Route path={ROUTES.adminUpdate} element={guarded(<AdminUpdate />)} />
     <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
 
     <Route path="*" element={<NotFound />} />

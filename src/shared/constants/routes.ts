@@ -23,6 +23,7 @@ export const ROUTES = {
 
   // Main app (bottom-nav)
   home: "/home",
+  feedPost: "/feed/:id",
   members: "/members",
   memberProfile: "/members/:id",
   events: "/events",
@@ -40,6 +41,7 @@ export const ROUTES = {
   // Admin
   admin: "/admin",
   adminAnnounce: "/admin/announce",
+  adminUpdate: "/admin/update",
   adminPoll: "/admin/poll",
 } as const;
 
@@ -47,3 +49,4 @@ export const ROUTES = {
 export const toJoinWasal = (id: string) => `/join-wasal/${id}`;
 export const toMemberProfile = (id: string) => `/members/${id}`;
 export const toChatThread = (id: string) => `/chat/${id}`;
+export const toFeedPost = (id: string) => `/feed/${id}`;
