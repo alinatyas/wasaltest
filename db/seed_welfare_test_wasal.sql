@@ -199,6 +199,33 @@ begin
     -- Welfare profile + check-ins are seeded in a SECOND pass below,
     -- after every member's profile exists (Khalifa is the nearest
     -- neighbour and his profile must exist before the FK can resolve).
+  end loop;
+
+  -- 2b) Second pass: welfare profiles + back-dated check-ins
+  for v_user in select * from jsonb_array_elements(v_members) loop
+    if coalesce((v_user->>'monitor')::boolean, false) then
+      v_uid := (v_user->>'id')::uuid;
+
+      insert into public.welfare_profiles (
+        wasal_id, user_id, is_monitored, monitoring_reason,
+        inactivity_threshold_days, nearest_neighbor_user_id
+      ) values (
+        v_wasal_id, v_uid, true, v_user->>'monitor_reason',
+        (v_user->>'threshold_days')::int,
+        'b4444444-4444-4444-4444-444444444444'::uuid
+      )
+      on conflict (wasal_id, user_id) do update set
+        is_monitored = true,
+        monitoring_reason = excluded.monitoring_reason,
+        inactivity_threshold_days = excluded.inactivity_threshold_days,
+        nearest_neighbor_user_id  = excluded.nearest_neighbor_user_id,
+        updated_at = now();
+
+      insert into public.welfare_checkins (wasal_id, user_id, checked_in_at, checkin_type)
+      values (
+        v_wasal_id, v_uid,
+        now() - ((v_user->>'last_checkin_days_ago')::int || ' days')::interval,
+        'im_ok'
       );
     end if;
   end loop;
