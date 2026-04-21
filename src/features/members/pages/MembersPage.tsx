@@ -67,8 +67,19 @@ const MembersPage = () => {
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return members.filter((m) => {
-      const name = (m.profile?.display_name ?? "").toLowerCase();
-      const matchesSearch = !q || name.includes(q);
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase().trim();
+    return members.filter((m) => {
+      // Search against the *visible* name only — never leak hidden display_name.
+      const visible = resolveVisibleIdentity(m.profile, user?.id);
+      const matchesSearch = !q || visible.display_name.toLowerCase().includes(q);
+      const memberSkills = m.profile?.skills ?? [];
+      const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
+      const isExpert = m.is_expert || m.role === "main_admin" || m.role === "deputy_admin";
+      const matchesExpert = !expertsOnly || isExpert;
+      return matchesSearch && matchesSkills && matchesExpert;
+    });
+  }, [members, search, activeSkills, expertsOnly, user?.id]);
       const memberSkills = m.profile?.skills ?? [];
       const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
       const isExpert = m.is_expert || m.role === "main_admin" || m.role === "deputy_admin";
