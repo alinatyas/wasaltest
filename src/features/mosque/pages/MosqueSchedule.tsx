@@ -94,19 +94,7 @@ const MosqueSchedule = () => {
           </button>
         ) : undefined}
       />
-      <div className="px-4 pt-3 flex gap-2 overflow-x-auto scrollbar-hide">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${
-              tab === t.key ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      </AppHeader>{/* placeholder to keep diff minimal */}
 
       <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 space-y-2 scrollbar-hide">
         {loading && <p className="text-xs text-muted-foreground py-6 text-center">Loading…</p>}
