@@ -40,8 +40,8 @@ const BUCKET = "wasal-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
 
 const detectKind = (file: File): MediaKind | null => {
-  if (MEDIA_LIMITS.allowedImageTypes.includes(file.type)) return "image";
-  if (MEDIA_LIMITS.allowedVideoTypes.includes(file.type)) return "video";
+  if ((MEDIA_LIMITS.allowedImageTypes as readonly string[]).includes(file.type)) return "image";
+  if ((MEDIA_LIMITS.allowedVideoTypes as readonly string[]).includes(file.type)) return "video";
   return null;
 };
 
