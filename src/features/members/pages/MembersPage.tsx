@@ -166,19 +166,29 @@ const MembersPage = () => {
             m.profile?.is_location_visible
               ? m.profile?.street_label ?? m.profile?.zone_label ?? null
               : null;
+          const visible = resolveVisibleIdentity(m.profile, user?.id);
           return (
             <button
               key={m.id}
               onClick={() => m.profile && navigate(toMemberProfile(m.profile.id))}
               className="w-full bg-card rounded-xl p-3 flex items-start gap-3 shadow-sm border border-border text-left active:scale-[0.98] transition-transform"
             >
-              <div className="w-11 h-11 bg-primary rounded-full flex items-center justify-center text-primary-foreground font-semibold text-sm flex-shrink-0">
-                {initials(m.profile?.display_name)}
+              <div
+                className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-sm flex-shrink-0 ${
+                  visible.isAvatarHidden
+                    ? "bg-muted text-muted-foreground"
+                    : "bg-primary text-primary-foreground"
+                }`}
+              >
+                {visible.initials}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {m.profile?.display_name ?? "Member"}
+                  <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1">
+                    {visible.display_name}
+                    {visible.isNameHidden && (
+                      <EyeOff size={11} className="text-muted-foreground flex-shrink-0" aria-label="Name hidden" />
+                    )}
                   </p>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     {m.is_expert && m.role === "member" && (
