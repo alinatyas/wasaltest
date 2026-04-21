@@ -4,7 +4,12 @@ import { MessageCircle } from "lucide-react";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { messagesService, type ConversationSummary } from "@/services/messages";
+import { supabase } from "@/lib/supabase";
 import { toChatThread } from "@/shared/constants/routes";
+import type { DirectMessage } from "@/shared/types/database";
+
+const sortByLastAt = (rows: ConversationSummary[]) =>
+  [...rows].sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? ""));
 
 const ChatPage = () => {
   const navigate = useNavigate();
@@ -22,21 +27,58 @@ const ChatPage = () => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    messagesService
-      .listMyConversations(user.id)
-      .then((rows) => {
-        if (cancelled) return;
-        setConvs(rows.sort((a, b) => (b.last_at ?? "").localeCompare(a.last_at ?? "")));
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        console.error("[ChatPage] failed to load conversations", err);
-        setError(err?.message ?? "Failed to load conversations");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => { cancelled = true; };
+
+    const load = () =>
+      messagesService
+        .listMyConversations(user.id)
+        .then((rows) => {
+          if (cancelled) return;
+          setConvs(sortByLastAt(rows));
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.error("[ChatPage] failed to load conversations", err);
+          setError(err?.message ?? "Failed to load conversations");
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+
+    load();
+
+    // Realtime: listen for any new DM, then bump the matching conversation.
+    // If the message belongs to a conversation we don't have yet (e.g. a brand
+    // new chat someone just started with us), refetch the list.
+    const channel = supabase
+      .channel(`inbox:${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "direct_messages" },
+        (payload) => {
+          const msg = payload.new as DirectMessage;
+          setConvs((prev) => {
+            const idx = prev.findIndex((c) => c.id === msg.conversation_id);
+            if (idx === -1) {
+              // Unknown conversation — could be a new one for us. Refetch.
+              load();
+              return prev;
+            }
+            const next = [...prev];
+            next[idx] = {
+              ...next[idx],
+              last_message: msg.body,
+              last_at: msg.created_at,
+            };
+            return sortByLastAt(next);
+          });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
   }, [user]);
 
   return (
