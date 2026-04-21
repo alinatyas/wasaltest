@@ -11,7 +11,7 @@ export type GatheringPointType = "mosque" | "majlis" | "social_center" | "reside
 export type MembershipPolicy = "open" | "approval" | "invite_only";
 export type WasalRole = "member" | "main_admin" | "deputy_admin";
 export type MembershipStatus = "pending" | "approved" | "declined" | "removed";
-export type FeedPostType = "announcement" | "welcome" | "system" | "question";
+export type FeedPostType = "announcement" | "welcome" | "system" | "question" | "update";
 
 export interface Profile {
   id: string;
@@ -109,6 +109,15 @@ export interface FeedPost {
   title: string | null;
   body: string;
   pinned: boolean;
+  pinned_until: string | null;
+  created_at: string;
+}
+
+export interface FeedComment {
+  id: string;
+  post_id: string;
+  author_id: string;
+  body: string;
   created_at: string;
 }
 
@@ -147,6 +156,7 @@ export interface Database {
       wasal_memberships: Table<WasalMembership>;
       wasal_join_requests: Table<WasalJoinRequest>;
       feed_posts: Table<FeedPost>;
+      feed_comments: Table<FeedComment>;
       direct_conversations: Table<DirectConversation>;
       direct_conversation_participants: Table<DirectConversationParticipant>;
       direct_messages: Table<DirectMessage>;
