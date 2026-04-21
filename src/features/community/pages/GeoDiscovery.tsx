@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Layers, Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES, toJoinWasal } from "@/shared/constants/routes";
-import { wasalsService } from "@/services/wasals";
-import type { Wasal } from "@/shared/types/database";
-import InteractiveMap from "../components/InteractiveMap";
+import { wasalsService, type WasalWithCount } from "@/services/wasals";
+import LeafletMap, { type MapMarker } from "../components/LeafletMap";
 import WasalListItem from "../components/WasalListItem";
 import { wasalToCard } from "../utils/wasalAdapter";
+import { useGeolocation } from "../hooks/useGeolocation";
+import { DEFAULT_CENTER, DEFAULT_RADIUS_KM, distanceKm, formatDistance } from "../utils/geo";
+import { toast } from "@/hooks/use-toast";
 
 type ViewMode = "map" | "list";
 
@@ -18,26 +20,57 @@ const GeoDiscovery = () => {
   const [search, setSearch] = useState("");
   const [selectedZone, setSelectedZone] = useState<string>("All Zones");
   const [viewMode, setViewMode] = useState<ViewMode>("map");
-  const [wasals, setWasals] = useState<Wasal[]>([]);
+  const [wasals, setWasals] = useState<WasalWithCount[]>([]);
   const [loading, setLoading] = useState(true);
+  const { position: userPos } = useGeolocation();
 
   useEffect(() => {
     let cancelled = false;
-    wasalsService.list().then((rows) => {
-      if (!cancelled) { setWasals(rows); setLoading(false); }
-    });
+    wasalsService
+      .listWithCounts()
+      .then((rows) => { if (!cancelled) setWasals(rows); })
+      .catch((e) => toast({ title: "Couldn't load communities", description: (e as Error).message, variant: "destructive" }))
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
-  const zones = ["All Zones", ...Array.from(new Set(wasals.map((w) => w.zone_label).filter(Boolean) as string[]))];
+  const zones = useMemo(
+    () => ["All Zones", ...Array.from(new Set(wasals.map((w) => w.zone_label).filter(Boolean) as string[]))],
+    [wasals],
+  );
 
-  const filtered = wasals.filter((w) => {
+  const center = userPos ?? DEFAULT_CENTER;
+
+  const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    const matchesSearch = w.name.toLowerCase().includes(q) || (w.zone_label ?? "").toLowerCase().includes(q);
-    const matchesZone = selectedZone === "All Zones" || w.zone_label === selectedZone;
-    return matchesSearch && matchesZone;
-  });
-  const cards = filtered.map(wasalToCard);
+    return wasals
+      .map((w) => {
+        const hasCoords = w.center_lat != null && w.center_lng != null;
+        const dist = userPos && hasCoords
+          ? distanceKm(userPos, { lat: w.center_lat as number, lng: w.center_lng as number })
+          : null;
+        return { wasal: w, dist };
+      })
+      .filter(({ wasal, dist }) => {
+        const matchesSearch = wasal.name.toLowerCase().includes(q) || (wasal.zone_label ?? "").toLowerCase().includes(q);
+        const matchesZone = selectedZone === "All Zones" || wasal.zone_label === selectedZone;
+        const inRadius = !userPos || dist == null || dist <= DEFAULT_RADIUS_KM;
+        return matchesSearch && matchesZone && inRadius;
+      })
+      .sort((a, b) => (a.dist ?? Infinity) - (b.dist ?? Infinity));
+  }, [wasals, search, selectedZone, userPos]);
+
+  const markers: MapMarker[] = filtered
+    .filter(({ wasal }) => wasal.center_lat != null && wasal.center_lng != null)
+    .map(({ wasal }) => ({
+      id: wasal.id,
+      lat: wasal.center_lat as number,
+      lng: wasal.center_lng as number,
+      title: wasal.name,
+      subtitle: `${wasal.gathering_point_type.replace("_", " ")} · ${wasal.zone_label ?? "—"}`,
+      ctaLabel: "View & Join",
+      onCta: () => navigate(toJoinWasal(wasal.id)),
+    }));
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -65,28 +98,37 @@ const GeoDiscovery = () => {
           <ViewToggleButton active={viewMode === "map"} onClick={() => setViewMode("map")} icon={Layers} label="Map" />
           <ViewToggleButton active={viewMode === "list"} onClick={() => setViewMode("list")} icon={Filter} label="List" />
         </div>
-        <span className="text-xs text-muted-foreground">{cards.length} found</span>
+        <span className="text-xs text-muted-foreground">{filtered.length} found</span>
       </div>
 
       {viewMode === "map" && (
-        <InteractiveMap
-          wasals={cards}
-          filteredIds={cards.map((f) => f.id)}
-          onSelectWasal={() => {}}
-          onJoinWasal={(id) => navigate(toJoinWasal(id))}
-          height={260}
-        />
+        <div className="px-4">
+          <LeafletMap
+            center={center}
+            zoom={userPos ? 12 : 11}
+            markers={markers}
+            userPosition={userPos}
+            radiusKm={userPos ? DEFAULT_RADIUS_KM : undefined}
+            height={260}
+          />
+        </div>
       )}
 
       <div className="flex-1 px-4 pt-3 overflow-y-auto pb-4">
         {viewMode === "map" && <p className="text-xs font-medium text-muted-foreground mb-2">Nearby Communities</p>}
         {loading && <p className="text-sm text-muted-foreground py-6 text-center">Loading…</p>}
-        {!loading && cards.length === 0 && (
+        {!loading && filtered.length === 0 && (
           <p className="text-sm text-muted-foreground py-6 text-center">No communities match your filters.</p>
         )}
         <div className="space-y-2">
-          {cards.map((wasal) => (
-            <WasalListItem key={wasal.id} wasal={wasal} showBadge onClick={() => navigate(toJoinWasal(wasal.id))} />
+          {filtered.map(({ wasal, dist }) => (
+            <WasalListItem
+              key={wasal.id}
+              wasal={wasalToCard(wasal)}
+              distance={dist != null ? formatDistance(dist) : undefined}
+              showBadge
+              onClick={() => navigate(toJoinWasal(wasal.id))}
+            />
           ))}
         </div>
         <Button
