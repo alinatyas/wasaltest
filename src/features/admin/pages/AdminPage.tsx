@@ -191,11 +191,20 @@ const AdminPage = () => {
               </span>
             )}
           </Button>
+          <Button onClick={() => navigate(ROUTES.adminPoll)} variant="outline" className="w-full py-5 rounded-xl gap-2">
+            <BarChart3 size={16} /> Create Poll
+          </Button>
+          <Button onClick={() => navigate(ROUTES.adminActivityLog)} variant="outline" className="w-full py-5 rounded-xl gap-2">
+            <History size={16} /> Activity Log
+          </Button>
           {adminWasal.gathering_point_type === "mosque" && (
             <Button onClick={() => navigate(ROUTES.mosqueAdminSettings)} variant="outline" className="w-full py-5 rounded-xl gap-2">
               <Moon size={16} /> Mosque Settings (Imam, calc method)
             </Button>
           )}
+          <Button onClick={() => navigate(ROUTES.adminManageAdmins)} variant="outline" className="w-full py-5 rounded-xl gap-2">
+            <Crown size={16} /> Manage Admins (main admin)
+          </Button>
         </div>
 
         <div>
