@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, Sparkles } from "lucide-react";
+import { Search, X, Sparkles, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
@@ -8,10 +8,8 @@ import { skillsService } from "@/services/skills";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { toMemberProfile } from "@/shared/constants/routes";
+import { resolveVisibleIdentity } from "@/features/members/utils/visibility";
 import type { Skill } from "@/shared/types/database";
-
-const initials = (name?: string | null) =>
-  (name ?? "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
 const MembersPage = () => {
   const navigate = useNavigate();
