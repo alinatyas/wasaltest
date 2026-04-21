@@ -71,6 +71,7 @@ const GeoDiscovery = () => {
       lng: wasal.center_lng as number,
       title: wasal.name,
       subtitle: `${wasal.gathering_point_type.replace("_", " ")} · ${wasal.zone_label ?? "—"}`,
+      radiusM: wasal.radius_meters ?? undefined,
       ctaLabel: "View & Join",
       onCta: () => navigate(toJoinWasal(wasal.id)),
     }));

@@ -26,6 +26,8 @@ export interface MapMarker {
   lng: number;
   title: string;
   subtitle?: string;
+  /** Per-marker coverage radius (meters). Falls back to highlightRadiusM. */
+  radiusM?: number;
   /** Optional CTA shown in the popup. */
   ctaLabel?: string;
   onCta?: () => void;
@@ -134,7 +136,7 @@ const LeafletMap = ({
             {highlightMarkers && (
               <Circle
                 center={[m.lat, m.lng]}
-                radius={highlightRadiusM}
+                radius={m.radiusM ?? highlightRadiusM}
                 pathOptions={{
                   color: "hsl(var(--primary))",
                   weight: 2,
