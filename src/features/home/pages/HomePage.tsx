@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
   HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon, HandHeart, Image,
+  Store,
 } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES, toFeedPost } from "@/shared/constants/routes";
@@ -177,6 +178,19 @@ const HomePage = () => {
             </button>
           </div>
         )}
+
+        <button
+          onClick={() => navigate(ROUTES.marketplace)}
+          className="mx-4 mt-3 w-[calc(100%-2rem)] flex items-center gap-3 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-sm bg-primary/5"
+        >
+          <Store size={16} className="text-primary" />
+          <div className="flex-1 text-left">
+            <p className="font-semibold">Neighborhood Marketplace</p>
+            <p className="text-[11px] text-muted-foreground font-normal">
+              Buy & sell with verified neighbors
+            </p>
+          </div>
+        </button>
 
         <button
           onClick={() => navigate(ROUTES.askQuestion)}
