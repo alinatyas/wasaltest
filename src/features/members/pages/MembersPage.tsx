@@ -94,6 +94,17 @@ const MembersPage = () => {
           />
         </div>
 
+        <button
+          onClick={() => setExpertsOnly((v) => !v)}
+          className={`mb-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+            expertsOnly
+              ? "bg-accent text-accent-foreground border-accent"
+              : "bg-card text-foreground border-border"
+          }`}
+        >
+          <Sparkles size={12} /> Experts only
+        </button>
+
         {availableSkills.length > 0 && (
           <div className="mb-3">
             <div className="flex items-center justify-between mb-1.5">
