@@ -49,13 +49,16 @@ const GeoDiscovery = () => {
         const dist = userPos && hasCoords
           ? distanceKm(userPos, { lat: w.center_lat as number, lng: w.center_lng as number })
           : null;
-        return { wasal: w, dist };
+        return { wasal: w, dist, hasCoords };
       })
-      .filter(({ wasal, dist }) => {
+      .filter(({ wasal, dist, hasCoords }) => {
         const matchesSearch = wasal.name.toLowerCase().includes(q) || (wasal.zone_label ?? "").toLowerCase().includes(q);
         const matchesZone = selectedZone === "All Zones" || wasal.zone_label === selectedZone;
-        const inRadius = !userPos || dist == null || dist <= DEFAULT_RADIUS_KM;
-        return matchesSearch && matchesZone && inRadius;
+        // When the user has location, enforce the radius AND require coords so list == map.
+        if (userPos) {
+          if (!hasCoords || dist == null || dist > DEFAULT_RADIUS_KM) return false;
+        }
+        return matchesSearch && matchesZone;
       })
       .sort((a, b) => (a.dist ?? Infinity) - (b.dist ?? Infinity));
   }, [wasals, search, selectedZone, userPos]);
@@ -105,10 +108,11 @@ const GeoDiscovery = () => {
         <div className="px-4">
           <LeafletMap
             center={center}
-            zoom={userPos ? 12 : 11}
+            zoom={userPos ? 13 : 11}
             markers={markers}
             userPosition={userPos}
             radiusKm={userPos ? DEFAULT_RADIUS_KM : undefined}
+            highlightMarkers
             height={260}
           />
         </div>
@@ -118,7 +122,16 @@ const GeoDiscovery = () => {
         {viewMode === "map" && <p className="text-xs font-medium text-muted-foreground mb-2">Nearby Communities</p>}
         {loading && <p className="text-sm text-muted-foreground py-6 text-center">Loading…</p>}
         {!loading && filtered.length === 0 && (
-          <p className="text-sm text-muted-foreground py-6 text-center">No communities match your filters.</p>
+          <div className="text-center py-8">
+            <p className="text-sm text-muted-foreground mb-3">
+              {userPos
+                ? `No Wasals within ${DEFAULT_RADIUS_KM} km of you yet.`
+                : "Enable location to discover Wasals near you."}
+            </p>
+            <Button onClick={() => navigate(ROUTES.createWasal)} className="rounded-xl">
+              + Create the first one
+            </Button>
+          </div>
         )}
         <div className="space-y-2">
           {filtered.map(({ wasal, dist }) => (
