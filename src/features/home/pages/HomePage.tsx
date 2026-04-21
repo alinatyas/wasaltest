@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
-  HelpCircle, Calendar, Sparkles, Pin, MessageSquare,
+  HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon,
 } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES, toFeedPost } from "@/shared/constants/routes";
@@ -12,6 +12,10 @@ import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { feedService, type FeedPostWithAuthor } from "@/services/feed";
 import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
+import PrayerCard from "@/features/mosque/components/PrayerCard";
+import { mosqueService } from "@/services/mosque";
+import { toast } from "@/hooks/use-toast";
+import { toChatThread } from "@/shared/constants/routes";
 import type { FeedPostType, WasalMembership } from "@/shared/types/database";
 
 const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
