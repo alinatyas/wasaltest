@@ -250,8 +250,35 @@ const ProfilePage = () => {
               )}
             </div>
 
-            <div>
-              <label className="text-sm font-medium block mb-2">Skills</label>
+            <div className="bg-card rounded-xl p-4 border border-border space-y-3">
+              <div className="flex items-center gap-1.5">
+                <Shield size={14} className="text-primary" />
+                <p className="text-sm font-semibold">Identity privacy</p>
+              </div>
+              <p className="text-[11px] text-muted-foreground -mt-1">
+                Control how your identity appears to other Wasal members. Hidden values
+                are replaced with a neutral label (e.g. "Community Member").
+              </p>
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  <p className="text-sm font-medium">Show my real name</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {nameVisible ? "Members see your display name." : "Members see \"Community Member\"."}
+                  </p>
+                </div>
+                <Switch checked={nameVisible} onCheckedChange={setNameVisible} />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium">Show my profile photo</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {avatarVisible ? "Members see your photo / initials." : "Members see a neutral placeholder."}
+                  </p>
+                </div>
+                <Switch checked={avatarVisible} onCheckedChange={setAvatarVisible} />
+              </div>
+            </div>
+
               {Object.keys(grouped).length === 0 ? (
                 <p className="text-xs text-muted-foreground">Loading skills…</p>
               ) : (
