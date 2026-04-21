@@ -94,6 +94,7 @@ const LeafletMap = ({
   highlightRadiusM = 350,
   onPick,
   pickedPoint = null,
+  pickedRadiusM,
   height = 300,
   className,
 }: LeafletMapProps) => {
@@ -159,9 +160,23 @@ const LeafletMap = ({
         ))}
 
         {onPick && pickedPoint && (
-          <Marker position={[pickedPoint.lat, pickedPoint.lng]}>
-            <Popup>Selected location</Popup>
-          </Marker>
+          <>
+            {pickedRadiusM != null && (
+              <Circle
+                center={[pickedPoint.lat, pickedPoint.lng]}
+                radius={pickedRadiusM}
+                pathOptions={{
+                  color: "hsl(var(--primary))",
+                  weight: 2,
+                  fillColor: "hsl(var(--primary))",
+                  fillOpacity: 0.18,
+                }}
+              />
+            )}
+            <Marker position={[pickedPoint.lat, pickedPoint.lng]}>
+              <Popup>Wasal center</Popup>
+            </Marker>
+          </>
         )}
       </MapContainer>
     </div>
