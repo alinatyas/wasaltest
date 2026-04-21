@@ -11,6 +11,7 @@ import { useProfile } from "@/features/auth/hooks/useProfile";
 import { profilesService } from "@/services/profiles";
 import { skillsService } from "@/services/skills";
 import { useGeolocation } from "@/features/community/hooks/useGeolocation";
+import { LeaveWasalSection } from "@/features/profile/components/LeaveWasalSection";
 import { ROUTES } from "@/shared/constants/routes";
 import { toast } from "@/hooks/use-toast";
 import type { AccountType, Skill } from "@/shared/types/database";
@@ -161,6 +162,7 @@ const ProfilePage = () => {
               </div>
             </div>
             <Button onClick={startEdit} variant="outline" className="w-full py-5 rounded-xl">Edit Profile</Button>
+            <LeaveWasalSection />
             <Button onClick={handleSignOut} variant="ghost" className="w-full py-5 rounded-xl text-destructive">
               <LogOut size={16} className="mr-2" /> Sign out
             </Button>

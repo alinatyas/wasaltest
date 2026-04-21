@@ -137,4 +137,34 @@ export const membershipsService = {
     if (error) throw error;
     return (data ?? []) as ExpertEntry[];
   },
+
+  /**
+   * Lists wasals where the current user has an approved admin role
+   * (main_admin or deputy_admin). Used by the admin panel so it never
+   * lands on a wasal where the viewer is just a member.
+   */
+  async listMyAdminWasals(userId: string): Promise<{ wasal_id: string; role: "main_admin" | "deputy_admin" }[]> {
+    const { data, error } = await supabase
+      .from("wasal_memberships")
+      .select("wasal_id, role")
+      .eq("user_id", userId)
+      .eq("status", "approved")
+      .in("role", ["main_admin", "deputy_admin"]);
+    if (error) throw error;
+    return (data ?? []) as { wasal_id: string; role: "main_admin" | "deputy_admin" }[];
+  },
+
+  /**
+   * Leave a Wasal (self-service). Calls the SECURITY DEFINER RPC which:
+   *  - flips this user's membership.status → 'removed'
+   *  - blocks the sole main_admin from leaving
+   *  - posts a 'system' farewell entry to the wasal feed (admin-visible)
+   */
+  async leaveWasal(wasalId: string, farewell?: string): Promise<void> {
+    const { error } = await supabase.rpc("leave_wasal", {
+      _wasal_id: wasalId,
+      _farewell: farewell?.trim() ? farewell.trim() : null,
+    });
+    if (error) throw error;
+  },
 };
