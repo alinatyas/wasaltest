@@ -62,22 +62,26 @@ export const membershipsService = {
   },
 
   async submitJoinRequest(wasalId: string, userId: string, message?: string): Promise<WasalJoinRequest> {
-    // Guard: prevent re-submitting after a decline (G3 — decline spam prevention).
-    // RLS only lets the user see their own request, so this client-side check is safe.
+    // If an existing request exists, decide what to do based on its status.
+    // - pending  → return as-is (no duplicate)
+    // - approved → return as-is (already a member)
+    // - declined → reset to pending so the user can re-apply
+    // - removed  → reset to pending (re-join after self-leave)
     const existing = await this.myJoinRequest(wasalId, userId);
-    if (existing?.status === "declined") {
-      throw new Error("Your previous request was declined. Please contact an admin.");
-    }
-    if (existing?.status === "pending") {
-      return existing;
-    }
-    if (existing?.status === "approved") {
-      return existing;
-    }
+    if (existing?.status === "pending") return existing;
+    if (existing?.status === "approved") return existing;
+
     const { data, error } = await supabase
       .from("wasal_join_requests")
       .upsert(
-        { wasal_id: wasalId, user_id: userId, message: message ?? null, status: "pending" },
+        {
+          wasal_id: wasalId,
+          user_id: userId,
+          message: message ?? null,
+          status: "pending",
+          reviewed_by: null,
+          reviewed_at: null,
+        },
         { onConflict: "wasal_id,user_id" },
       )
       .select()
