@@ -23,6 +23,8 @@ import EventsPage from "@/features/events/pages/EventsPage";
 import CreateEvent from "@/features/events/pages/CreateEvent";
 import ChatPage from "@/features/chat/pages/ChatPage";
 import ChatThread from "@/features/chat/pages/ChatThread";
+import GroupChatThread from "@/features/chat/pages/GroupChatThread";
+import CreateGroupChat from "@/features/chat/pages/CreateGroupChat";
 import ServicesPage from "@/features/services/pages/ServicesPage";
 import CreateService from "@/features/services/pages/CreateService";
 import MediaPage from "@/features/media/pages/MediaPage";
@@ -32,6 +34,7 @@ import AdminPage from "@/features/admin/pages/AdminPage";
 import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
 import AdminUpdate from "@/features/admin/pages/AdminUpdate";
 import AdminPoll from "@/features/admin/pages/AdminPoll";
+import ModerationAlertsPage from "@/features/admin/pages/ModerationAlertsPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 
 import MosqueSchedule from "@/features/mosque/pages/MosqueSchedule";
@@ -75,6 +78,8 @@ const AppRoutes = () => (
     <Route path={ROUTES.createEvent} element={guarded(<CreateEvent />)} />
     <Route path={ROUTES.chat} element={guarded(<ChatPage />)} />
     <Route path={ROUTES.chatThread} element={guarded(<ChatThread />)} />
+    <Route path={ROUTES.groupChatCreate} element={guarded(<CreateGroupChat />)} />
+    <Route path={ROUTES.groupChatThread} element={guarded(<GroupChatThread />)} />
     <Route path={ROUTES.profile} element={guarded(<ProfilePage />)} />
 
     {/* Secondary (still mock for now) */}
@@ -89,6 +94,7 @@ const AppRoutes = () => (
     <Route path={ROUTES.adminAnnounce} element={guarded(<AdminAnnounce />)} />
     <Route path={ROUTES.adminUpdate} element={guarded(<AdminUpdate />)} />
     <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
+    <Route path={ROUTES.moderationAlerts} element={guarded(<ModerationAlertsPage />)} />
 
     {/* Mosque-only religious services */}
     <Route path={ROUTES.mosqueSchedule} element={guarded(<MosqueSchedule />)} />
