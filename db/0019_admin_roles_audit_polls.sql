@@ -444,10 +444,10 @@ end $$;
 -- vote + per-option counts via this RPC so we don't expose individual votes).
 create or replace function public.get_poll_results(_poll_id uuid)
 returns table (
-  option_id   uuid,
-  label       text,
-  position    smallint,
-  vote_count  bigint
+  option_id    uuid,
+  option_label text,
+  option_pos   smallint,
+  vote_count   bigint
 )
 language plpgsql stable security definer set search_path = public
 as $$
