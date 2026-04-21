@@ -6,6 +6,7 @@ import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
 import { skillsService } from "@/services/skills";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
+import { useAuth } from "@/features/auth/AuthProvider";
 import { toMemberProfile } from "@/shared/constants/routes";
 import type { Skill } from "@/shared/types/database";
 
@@ -25,17 +26,25 @@ const MembersPage = () => {
     skillsService.list().then(setCatalog).catch(() => setCatalog([]));
   }, []);
 
+  const { user } = useAuth();
+
   useEffect(() => {
-    if (!wasal) return;
+    if (!wasal || !user) return;
     let cancelled = false;
     setLoading(true);
-    membershipsService.listApprovedMembers(wasal.id).then((rows) => {
-      if (cancelled) return;
-      setMembers(rows);
-      setLoading(false);
-    });
+    membershipsService.listApprovedMembers(wasal.id, user.id)
+      .then((rows) => {
+        if (cancelled) return;
+        setMembers(rows);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMembers([]);
+        setLoading(false);
+      });
     return () => { cancelled = true; };
-  }, [wasal]);
+  }, [wasal, user]);
 
   // Only show skills that at least one member has — keeps the chip row useful.
   const availableSkills = useMemo(() => {

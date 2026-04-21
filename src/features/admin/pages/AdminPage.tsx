@@ -18,11 +18,11 @@ const AdminPage = () => {
   const [loading, setLoading] = useState(true);
 
   const refresh = async () => {
-    if (!wasal) return;
+    if (!wasal || !user) return;
     setLoading(true);
     const [reqs, members] = await Promise.all([
       membershipsService.listPendingRequests(wasal.id),
-      membershipsService.listApprovedMembers(wasal.id),
+      membershipsService.listApprovedMembers(wasal.id, user.id),
     ]);
     setRequests(reqs);
     setMemberCount(members.length);
