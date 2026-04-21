@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, DoorOpen } from "lucide-react";
+import { DoorOpen } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -107,6 +107,3 @@ const LeaveWasalSection = () => {
 
 export { LeaveWasalSection };
 export default LeaveWasalSection;
-
-// Re-export so the unused import warning never surfaces in lint.
-export const __noop = () => <LogOut />;
