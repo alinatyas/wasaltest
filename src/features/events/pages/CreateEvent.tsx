@@ -59,10 +59,25 @@ const CreateEvent = () => {
     });
   };
 
+  const todayStr = useMemo(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const minTime = date === todayStr
+    ? `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`
+    : undefined;
+
+  const isPast = !!date && !!time && new Date(`${date}T${time}:00`).getTime() < Date.now();
+
   const canSubmit =
     !!title.trim() &&
     !!date &&
     !!time &&
+    !isPast &&
     !submitting &&
     !!user &&
     !!wasal &&
@@ -70,9 +85,18 @@ const CreateEvent = () => {
 
   const onSubmit = async () => {
     if (!user || !wasal) return;
+    const startsAtMs = new Date(`${date}T${time}:00`).getTime();
+    if (startsAtMs < Date.now()) {
+      toast({
+        title: "Invalid date or time",
+        description: "Events cannot be scheduled in the past.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSubmitting(true);
     try {
-      const startsAt = new Date(`${date}T${time}:00`).toISOString();
+      const startsAt = new Date(startsAtMs).toISOString();
       await eventsService.create({
         wasal_id: wasal.id,
         created_by: user.id,
@@ -149,6 +173,7 @@ const CreateEvent = () => {
             <Input
               type="date"
               value={date}
+              min={todayStr}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl h-12"
             />
@@ -160,10 +185,16 @@ const CreateEvent = () => {
             <Input
               type="time"
               value={time}
+              min={minTime}
               onChange={(e) => setTime(e.target.value)}
               className="rounded-xl h-12"
             />
           </div>
+          {isPast && (
+            <p className="col-span-2 text-xs text-destructive -mt-1">
+              Events cannot be scheduled in the past.
+            </p>
+          )}
         </div>
 
         <div>
