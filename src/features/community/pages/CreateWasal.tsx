@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2, MapPin } from "lucide-react";
+import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2, MapPin, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppHeader } from "@/shared/components/layout";
@@ -45,6 +45,47 @@ const CreateWasal = () => {
   const [zone, setZone] = useState("");
   const [address, setAddress] = useState("");
   const [pickedPoint, setPickedPoint] = useState<LatLng | null>(null);
+  const [reverseLoading, setReverseLoading] = useState(false);
+  // Tracks which fields the user manually edited so we don't overwrite their input.
+  const editedRef = useRef<{ zone: boolean; address: boolean }>({ zone: false, address: false });
+
+  // Reverse-geocode the dropped pin via Nominatim (OSM). Free, no API key.
+  // Only fills fields the user hasn't manually edited.
+  useEffect(() => {
+    if (!pickedPoint) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      setReverseLoading(true);
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pickedPoint.lat}&lon=${pickedPoint.lng}&zoom=16&addressdetails=1`;
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: { "Accept-Language": navigator.language || "en" },
+        });
+        if (!res.ok) throw new Error(`Reverse geocode failed (${res.status})`);
+        const data = await res.json();
+        const a = data.address ?? {};
+        const zoneGuess =
+          a.neighbourhood || a.suburb || a.quarter || a.city_district || a.district || a.village || a.town || a.city || "";
+        const addrParts = [a.house_number, a.road, a.suburb || a.neighbourhood, a.city || a.town || a.village]
+          .filter(Boolean);
+        const addrGuess = addrParts.length ? addrParts.join(", ") : data.display_name ?? "";
+
+        if (!editedRef.current.zone && zoneGuess) setZone(zoneGuess);
+        if (!editedRef.current.address && addrGuess) setAddress(addrGuess);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          console.warn("Reverse geocoding failed", err);
+        }
+      } finally {
+        setReverseLoading(false);
+      }
+    }, 350); // debounce rapid pin moves
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [pickedPoint]);
 
   const handleCreate = async () => {
     if (!user || !type || !policy || !name) return;
@@ -138,9 +179,40 @@ const CreateWasal = () => {
             <p className="text-sm text-muted-foreground mb-4">Tap the map to drop a pin where your community is</p>
 
             <div className="space-y-4">
-              <Input placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-xl h-12" />
-              <Input placeholder="Zone / District" value={zone} onChange={(e) => setZone(e.target.value)} className="rounded-xl h-12" />
-              <Input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} className="rounded-xl h-12" />
+              <Input
+                placeholder="Contact phone"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="rounded-xl h-12"
+              />
+              <div className="relative">
+                <Input
+                  placeholder="Zone / District"
+                  value={zone}
+                  onChange={(e) => {
+                    editedRef.current.zone = true;
+                    setZone(e.target.value);
+                  }}
+                  className="rounded-xl h-12 pr-10"
+                />
+                {reverseLoading && (
+                  <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted-foreground" />
+                )}
+              </div>
+              <div className="relative">
+                <Input
+                  placeholder="Address (optional)"
+                  value={address}
+                  onChange={(e) => {
+                    editedRef.current.address = true;
+                    setAddress(e.target.value);
+                  }}
+                  className="rounded-xl h-12 pr-10"
+                />
+                {reverseLoading && (
+                  <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted-foreground" />
+                )}
+              </div>
 
               <div>
                 <label className="text-sm font-medium block mb-1.5">Location pin</label>
