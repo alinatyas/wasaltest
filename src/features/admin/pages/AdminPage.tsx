@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon, Image, AlertTriangle } from "lucide-react";
+import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon, Image, AlertTriangle, BarChart3, History, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
