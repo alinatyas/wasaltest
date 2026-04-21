@@ -152,6 +152,13 @@ const HomePage = () => {
             : <QuickAction icon={Heart} label="Welfare" onClick={() => navigate(ROUTES.welfare)} />}
         </div>
 
+        {wasal?.gathering_point_type === "mosque" && (
+          <>
+            <PrayerCard wasal={wasal} />
+            <MosqueQuickRow wasalId={wasal.id} />
+          </>
+        )}
+
         {isAdmin && (
           <div className="mx-4 mt-4 grid grid-cols-2 gap-2">
             <button
