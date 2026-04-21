@@ -279,6 +279,8 @@ const ProfilePage = () => {
               </div>
             </div>
 
+            <div>
+              <label className="text-sm font-medium block mb-2">Skills</label>
               {Object.keys(grouped).length === 0 ? (
                 <p className="text-xs text-muted-foreground">Loading skills…</p>
               ) : (
