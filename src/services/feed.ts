@@ -39,4 +39,27 @@ export const feedService = {
     if (error) throw error;
     return data;
   },
+
+  /** Public community question — any approved member can post. */
+  async askQuestion(input: {
+    wasal_id: string;
+    author_id: string;
+    title?: string;
+    body: string;
+  }): Promise<FeedPost> {
+    const { data, error } = await supabase
+      .from("feed_posts")
+      .insert({
+        wasal_id: input.wasal_id,
+        author_id: input.author_id,
+        type: "question",
+        title: input.title?.trim() || null,
+        body: input.body,
+        pinned: false,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
 };
