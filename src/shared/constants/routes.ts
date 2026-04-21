@@ -19,6 +19,7 @@ export const ROUTES = {
   geoDiscovery: "/geo-discovery",
   joinWasal: "/join-wasal/:id",
   createWasal: "/create-wasal",
+  askQuestion: "/ask",
 
   // Main app (bottom-nav)
   home: "/home",

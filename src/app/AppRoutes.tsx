@@ -13,6 +13,7 @@ import FindWasal from "@/features/community/pages/FindWasal";
 import GeoDiscovery from "@/features/community/pages/GeoDiscovery";
 import JoinWasal from "@/features/community/pages/JoinWasal";
 import CreateWasal from "@/features/community/pages/CreateWasal";
+import AskQuestion from "@/features/community/pages/AskQuestion";
 
 import HomePage from "@/features/home/pages/HomePage";
 import MembersPage from "@/features/members/pages/MembersPage";
@@ -55,6 +56,7 @@ const AppRoutes = () => (
     <Route path={ROUTES.geoDiscovery} element={guarded(<GeoDiscovery />)} />
     <Route path={ROUTES.joinWasal} element={guarded(<JoinWasal />)} />
     <Route path={ROUTES.createWasal} element={guarded(<CreateWasal />)} />
+    <Route path={ROUTES.askQuestion} element={guarded(<AskQuestion />)} />
 
     {/* Main bottom-tab pages */}
     <Route path={ROUTES.home} element={guarded(<HomePage />)} />
