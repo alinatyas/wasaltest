@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { MapPin, MessageCircle } from "lucide-react";
+import { EyeOff, MapPin, MessageCircle, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { profilesService } from "@/services/profiles";
@@ -8,11 +8,9 @@ import { messagesService } from "@/services/messages";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { toChatThread } from "@/shared/constants/routes";
+import { resolveVisibleIdentity } from "@/features/members/utils/visibility";
 import { toast } from "@/hooks/use-toast";
 import type { Profile } from "@/shared/types/database";
-
-const initials = (name?: string | null) =>
-  (name ?? "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
 const MemberProfile = () => {
   const { id } = useParams<{ id: string }>();
@@ -71,17 +69,33 @@ const MemberProfile = () => {
   const showLocation = member.is_location_visible;
   const locationLabel = member.street_label ?? member.zone_label ?? null;
   const hasApproxPoint = member.approx_lat != null && member.approx_lng != null;
+  const visible = resolveVisibleIdentity(member, user?.id);
+  const identityHidden = visible.isNameHidden || visible.isAvatarHidden;
 
   return (
     <div className="flex flex-col h-full bg-background">
       <AppHeader title="Profile" showBack />
       <div className="flex-1 px-5 pt-6 overflow-y-auto pb-6">
         <div className="flex flex-col items-center mb-6">
-          <div className="w-20 h-20 bg-primary rounded-full flex items-center justify-center text-primary-foreground font-bold text-2xl mb-3">
-            {initials(member.display_name)}
+          <div
+            className={`w-20 h-20 rounded-full flex items-center justify-center font-bold text-2xl mb-3 ${
+              visible.isAvatarHidden
+                ? "bg-muted text-muted-foreground"
+                : "bg-primary text-primary-foreground"
+            }`}
+          >
+            {visible.initials}
           </div>
-          <h2 className="text-lg font-bold text-foreground">{member.display_name}</h2>
+          <h2 className="text-lg font-bold text-foreground flex items-center gap-1.5">
+            {visible.display_name}
+            {visible.isNameHidden && <EyeOff size={14} className="text-muted-foreground" aria-label="Name hidden" />}
+          </h2>
           <p className="text-sm text-muted-foreground capitalize">{member.account_type}</p>
+          {identityHidden && !isSelf && (
+            <p className="text-[11px] text-muted-foreground mt-2 max-w-[260px] text-center flex items-center justify-center gap-1">
+              <Shield size={11} /> This member chose to keep their identity private.
+            </p>
+          )}
         </div>
 
         {member.bio && (

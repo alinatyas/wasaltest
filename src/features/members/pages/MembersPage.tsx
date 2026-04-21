@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X, Sparkles } from "lucide-react";
+import { Search, X, Sparkles, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
@@ -8,10 +8,8 @@ import { skillsService } from "@/services/skills";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { toMemberProfile } from "@/shared/constants/routes";
+import { resolveVisibleIdentity } from "@/features/members/utils/visibility";
 import type { Skill } from "@/shared/types/database";
-
-const initials = (name?: string | null) =>
-  (name ?? "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
 const MembersPage = () => {
   const navigate = useNavigate();
@@ -69,15 +67,16 @@ const MembersPage = () => {
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return members.filter((m) => {
-      const name = (m.profile?.display_name ?? "").toLowerCase();
-      const matchesSearch = !q || name.includes(q);
+      // Search against the *visible* name only — never leak hidden display_name.
+      const visible = resolveVisibleIdentity(m.profile, user?.id);
+      const matchesSearch = !q || visible.display_name.toLowerCase().includes(q);
       const memberSkills = m.profile?.skills ?? [];
       const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
       const isExpert = m.is_expert || m.role === "main_admin" || m.role === "deputy_admin";
       const matchesExpert = !expertsOnly || isExpert;
       return matchesSearch && matchesSkills && matchesExpert;
     });
-  }, [members, search, activeSkills, expertsOnly]);
+  }, [members, search, activeSkills, expertsOnly, user?.id]);
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -167,19 +166,29 @@ const MembersPage = () => {
             m.profile?.is_location_visible
               ? m.profile?.street_label ?? m.profile?.zone_label ?? null
               : null;
+          const visible = resolveVisibleIdentity(m.profile, user?.id);
           return (
             <button
               key={m.id}
               onClick={() => m.profile && navigate(toMemberProfile(m.profile.id))}
               className="w-full bg-card rounded-xl p-3 flex items-start gap-3 shadow-sm border border-border text-left active:scale-[0.98] transition-transform"
             >
-              <div className="w-11 h-11 bg-primary rounded-full flex items-center justify-center text-primary-foreground font-semibold text-sm flex-shrink-0">
-                {initials(m.profile?.display_name)}
+              <div
+                className={`w-11 h-11 rounded-full flex items-center justify-center font-semibold text-sm flex-shrink-0 ${
+                  visible.isAvatarHidden
+                    ? "bg-muted text-muted-foreground"
+                    : "bg-primary text-primary-foreground"
+                }`}
+              >
+                {visible.initials}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground truncate">
-                    {m.profile?.display_name ?? "Member"}
+                  <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1">
+                    {visible.display_name}
+                    {visible.isNameHidden && (
+                      <EyeOff size={11} className="text-muted-foreground flex-shrink-0" aria-label="Name hidden" />
+                    )}
                   </p>
                   <div className="flex items-center gap-1 flex-shrink-0">
                     {m.is_expert && m.role === "member" && (
