@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon } from "lucide-react";
+import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
@@ -171,6 +171,9 @@ const AdminPage = () => {
           </Button>
           <Button onClick={() => navigate(ROUTES.members)} variant="outline" className="w-full py-5 rounded-xl gap-2">
             <Users size={16} /> View Members
+          </Button>
+          <Button onClick={() => navigate(ROUTES.mediaModerate)} variant="outline" className="w-full py-5 rounded-xl gap-2">
+            <Image size={16} /> Moderate Media
           </Button>
           {adminWasal.gathering_point_type === "mosque" && (
             <Button onClick={() => navigate(ROUTES.mosqueAdminSettings)} variant="outline" className="w-full py-5 rounded-xl gap-2">
