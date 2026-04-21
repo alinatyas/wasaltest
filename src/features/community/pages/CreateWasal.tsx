@@ -28,8 +28,8 @@ const MEMBERSHIP_OPTIONS: { id: MembershipPolicy; label: string }[] = [
   { id: "invite_only", label: "Invite Only — By invitation" },
 ];
 
-/** Steps: 0 type · 1 name+policy · 2 contact · 3 draw zone */
-const TOTAL_STEPS = 4;
+/** Steps: 0 type · 1 name+policy · 2 draw zone + contact (auto-filled from pin) */
+const TOTAL_STEPS = 3;
 
 const MIN_RADIUS_M = 100;
 const MAX_RADIUS_M = 2000;
@@ -186,10 +186,55 @@ const CreateWasal = () => {
         )}
 
         {step === 2 && (
-          <div className="animate-fade-in">
-            <h2 className="text-lg font-bold mb-1">Contact details</h2>
-            <p className="text-sm text-muted-foreground mb-4">How can members reach you? (optional)</p>
-            <div className="space-y-4">
+          <div className="animate-fade-in pb-6">
+            <h2 className="text-lg font-bold mb-1">Draw your Wasal zone</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Tap the map to set the center. Location details auto-fill below.
+              <span className="block text-[11px] mt-1 opacity-80">
+                Phase 1: circle (center + radius). Polygon drawing coming soon.
+              </span>
+            </p>
+
+            <LeafletMap
+              center={pickedPoint ?? userPos ?? DEFAULT_CENTER}
+              zoom={userPos ? 14 : 12}
+              userPosition={userPos}
+              onPick={setPickedPoint}
+              pickedPoint={pickedPoint}
+              pickedRadiusM={pickedPoint ? radiusM : undefined}
+              height={260}
+            />
+
+            <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
+              <MapPin size={11} />
+              {pickedPoint
+                ? `Center: ${pickedPoint.lat.toFixed(4)}, ${pickedPoint.lng.toFixed(4)}`
+                : "No center yet — tap the map to drop a pin."}
+            </p>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium">Coverage radius</label>
+                <span className="text-sm font-semibold text-primary">
+                  {radiusM >= 1000 ? `${(radiusM / 1000).toFixed(1)} km` : `${radiusM} m`}
+                </span>
+              </div>
+              <Slider
+                value={[radiusM]}
+                min={MIN_RADIUS_M}
+                max={MAX_RADIUS_M}
+                step={50}
+                onValueChange={(v) => setRadiusM(v[0])}
+                disabled={!pickedPoint}
+              />
+              <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+                <span>{MIN_RADIUS_M} m</span>
+                <span>{MAX_RADIUS_M} m</span>
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-3">
+              <h3 className="text-sm font-medium">Contact & location <span className="text-muted-foreground font-normal">(optional)</span></h3>
               <Input
                 placeholder="Contact phone"
                 value={phone}
@@ -223,59 +268,6 @@ const CreateWasal = () => {
                 {reverseLoading && (
                   <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted-foreground" />
                 )}
-              </div>
-            </div>
-            <Button onClick={() => setStep(3)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold">
-              Next — Draw Zone
-            </Button>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="animate-fade-in pb-6">
-            <h2 className="text-lg font-bold mb-1">Draw your Wasal zone</h2>
-            <p className="text-sm text-muted-foreground mb-4">
-              Tap the map to set the center, then size the coverage area.
-              <span className="block text-[11px] mt-1 opacity-80">
-                Phase 1: circle (center + radius). Polygon drawing coming soon.
-              </span>
-            </p>
-
-            <LeafletMap
-              center={pickedPoint ?? userPos ?? DEFAULT_CENTER}
-              zoom={userPos ? 14 : 12}
-              userPosition={userPos}
-              onPick={setPickedPoint}
-              pickedPoint={pickedPoint}
-              pickedRadiusM={pickedPoint ? radiusM : undefined}
-              height={280}
-            />
-
-            <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
-              <MapPin size={11} />
-              {pickedPoint
-                ? `Center: ${pickedPoint.lat.toFixed(4)}, ${pickedPoint.lng.toFixed(4)}`
-                : "No center yet — tap the map to drop a pin."}
-            </p>
-
-            <div className="mt-5">
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium">Coverage radius</label>
-                <span className="text-sm font-semibold text-primary">
-                  {radiusM >= 1000 ? `${(radiusM / 1000).toFixed(1)} km` : `${radiusM} m`}
-                </span>
-              </div>
-              <Slider
-                value={[radiusM]}
-                min={MIN_RADIUS_M}
-                max={MAX_RADIUS_M}
-                step={50}
-                onValueChange={(v) => setRadiusM(v[0])}
-                disabled={!pickedPoint}
-              />
-              <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                <span>{MIN_RADIUS_M} m</span>
-                <span>{MAX_RADIUS_M} m</span>
               </div>
             </div>
 
