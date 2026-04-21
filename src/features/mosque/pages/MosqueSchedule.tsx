@@ -87,10 +87,10 @@ const MosqueSchedule = () => {
 
       <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 space-y-2 scrollbar-hide">
         {loading && <p className="text-xs text-muted-foreground py-6 text-center">Loading…</p>}
-        {!loading && filtered.length === 0 && (
+        {!loading && entries.length === 0 && (
           <p className="text-xs text-muted-foreground py-10 text-center">No entries yet.</p>
         )}
-        {filtered.map((e) => {
+        {entries.map((e) => {
           const meta = CATEGORY_META[e.category];
           const Icon = meta.icon;
           const when = e.start_at
