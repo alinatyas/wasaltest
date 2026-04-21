@@ -181,12 +181,22 @@ const MembersPage = () => {
                   <p className="text-sm font-semibold text-foreground truncate">
                     {m.profile?.display_name ?? "Member"}
                   </p>
-                  {m.role !== "member" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium uppercase">
-                      {m.role === "main_admin" ? "Admin" : "Deputy"}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {m.is_expert && m.role === "member" && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent/15 text-accent font-medium uppercase flex items-center gap-0.5">
+                        <Sparkles size={9} /> Expert
+                      </span>
+                    )}
+                    {m.role !== "member" && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium uppercase">
+                        {m.role === "main_admin" ? "Admin" : "Deputy"}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {m.expert_title && (
+                  <p className="text-[10px] text-accent font-medium mt-0.5">{m.expert_title}</p>
+                )}
                 {skills.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1">
                     {skills.slice(0, 3).map((s) => (
