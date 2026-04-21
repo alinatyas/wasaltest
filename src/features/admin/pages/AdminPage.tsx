@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Megaphone, Users, UserPlus, Check, X, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,30 +6,116 @@ import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
+import { wasalsService } from "@/services/wasals";
 import { membershipsService, type JoinRequestWithProfile } from "@/services/memberships";
+import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
+import type { Wasal } from "@/shared/types/database";
 
 const AdminPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { wasal } = useActiveWasal();
+  const { wasal: activeWasal, setActive } = useActiveWasal();
+
+  // The wasal the admin panel actually operates on. We pick the active wasal
+  // ONLY if the user is an admin there; otherwise we fall back to the first
+  // wasal where the user is admin. Prevents the panel from silently showing
+  // an empty list because localStorage points at a community the viewer is
+  // only a member of (or not a member of at all).
+  const [adminWasal, setAdminWasal] = useState<Wasal | null>(null);
+  const [resolving, setResolving] = useState(true);
+
   const [requests, setRequests] = useState<JoinRequestWithProfile[]>([]);
   const [memberCount, setMemberCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const refresh = async () => {
-    if (!wasal || !user) return;
-    setLoading(true);
-    const [reqs, members] = await Promise.all([
-      membershipsService.listPendingRequests(wasal.id),
-      membershipsService.listApprovedMembers(wasal.id, user.id),
-    ]);
-    setRequests(reqs);
-    setMemberCount(members.length);
-    setLoading(false);
-  };
+  // Resolve which wasal this admin panel manages.
+  useEffect(() => {
+    let cancelled = false;
+    const resolve = async () => {
+      if (!user) return;
+      setResolving(true);
+      try {
+        const adminMemberships = await membershipsService.listMyAdminWasals(user.id);
+        const adminIds = new Set(adminMemberships.map((m) => m.wasal_id));
 
-  useEffect(() => { void refresh(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [wasal]);
+        // Prefer the active wasal if the user is an admin there.
+        if (activeWasal && adminIds.has(activeWasal.id)) {
+          if (!cancelled) setAdminWasal(activeWasal);
+        } else if (adminMemberships.length > 0) {
+          const first = await wasalsService.getById(adminMemberships[0].wasal_id);
+          if (!cancelled) {
+            setAdminWasal(first);
+            if (first) setActive(first);
+          }
+        } else if (!cancelled) {
+          setAdminWasal(null);
+        }
+      } finally {
+        if (!cancelled) setResolving(false);
+      }
+    };
+    void resolve();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, activeWasal?.id]);
+
+  const refresh = useMemo(
+    () => async () => {
+      if (!adminWasal || !user) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const [reqs, count] = await Promise.all([
+          membershipsService.listPendingRequests(adminWasal.id),
+          membershipsService.getApprovedMemberCount(adminWasal.id),
+        ]);
+        setRequests(reqs);
+        setMemberCount(count);
+      } catch (e) {
+        const msg = (e as Error).message;
+        setError(msg);
+        // Surface real errors so they don't hide behind an empty state.
+        toast({ title: "Couldn't load join requests", description: msg, variant: "destructive" });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [adminWasal, user],
+  );
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  // Realtime: refresh requests as members submit / get reviewed.
+  useEffect(() => {
+    if (!adminWasal) return;
+    const channel = supabase
+      .channel(`admin-reqs:${adminWasal.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wasal_join_requests", filter: `wasal_id=eq.${adminWasal.id}` },
+        () => void refresh(),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "wasal_memberships", filter: `wasal_id=eq.${adminWasal.id}` },
+        () => void refresh(),
+      )
+      .subscribe();
+
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    // Polling safety net (8s) — guarantees admin sees new requests even if
+    // Realtime publication isn't configured for these tables.
+    const interval = window.setInterval(() => void refresh(), 8000);
+
+    return () => {
+      void supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
+  }, [adminWasal, refresh]);
 
   const decide = async (id: string, decision: "approved" | "declined") => {
     if (!user) return;
@@ -42,11 +128,22 @@ const AdminPage = () => {
     }
   };
 
-  if (!wasal) {
+  if (resolving) {
     return (
       <div className="flex flex-col h-full bg-background">
         <AppHeader title="Admin Panel" showBack />
-        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">No active community.</div>
+        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
+
+  if (!adminWasal) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <AppHeader title="Admin Panel" showBack />
+        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground px-6 text-center">
+          You are not an admin of any community yet.
+        </div>
       </div>
     );
   }
@@ -55,6 +152,11 @@ const AdminPage = () => {
     <div className="flex flex-col h-full bg-background">
       <AppHeader title="Admin Panel" showBack />
       <div className="flex-1 overflow-y-auto px-4 pt-4 pb-4 space-y-4">
+        <div className="bg-card rounded-xl px-3 py-2 border border-border">
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Managing</p>
+          <p className="text-sm font-semibold truncate">{adminWasal.name}</p>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <StatCard icon={UserPlus} label="Pending Requests" value={requests.length} accent />
           <StatCard icon={Users} label="Approved Members" value={memberCount} />
@@ -75,7 +177,10 @@ const AdminPage = () => {
         <div>
           <h3 className="text-sm font-semibold mb-2">Pending Join Requests</h3>
           {loading && <p className="text-xs text-muted-foreground py-4 text-center">Loading…</p>}
-          {!loading && requests.length === 0 && (
+          {!loading && error && (
+            <p className="text-xs text-destructive py-4 text-center">{error}</p>
+          )}
+          {!loading && !error && requests.length === 0 && (
             <p className="text-xs text-muted-foreground py-4 text-center">No pending requests.</p>
           )}
           <div className="space-y-2">
