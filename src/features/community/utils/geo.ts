@@ -30,4 +30,4 @@ export const formatDistance = (km: number): string => {
 
 /** Default map center used when the user has no saved location. */
 export const DEFAULT_CENTER: LatLng = { lat: 24.7136, lng: 46.6753 }; // Riyadh
-export const DEFAULT_RADIUS_KM = 25;
+export const DEFAULT_RADIUS_KM = 10;
