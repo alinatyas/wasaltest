@@ -36,6 +36,7 @@ export const ROUTES = {
   services: "/services",
   createService: "/services/create",
   media: "/media",
+  mediaModerate: "/media/moderate",
   welfare: "/welfare",
 
   // Admin
