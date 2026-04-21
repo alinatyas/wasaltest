@@ -196,6 +196,52 @@ export interface IftarSignup {
   created_at: string;
 }
 
+// ---------- Events & invitations (migration 0014) --------------------
+
+export type EventTypeEnum =
+  | "wedding"
+  | "birth"
+  | "aqiqa"
+  | "graduation"
+  | "condolences"
+  | "religious"
+  | "gathering"
+  | "other";
+
+export type EventAudienceType = "all_members" | "selected_families" | "selected_members";
+export type EventRsvpStatus = "attending" | "regrets";
+
+export interface EventRow {
+  id: string;
+  wasal_id: string;
+  created_by: string;
+  event_type: EventTypeEnum;
+  title: string;
+  description: string | null;
+  location_label: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  is_pinned: boolean;
+  feed_post_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EventAudienceRow {
+  id: string;
+  event_id: string;
+  audience_type: EventAudienceType;
+  target_user_id: string | null;
+  created_at: string;
+}
+
+export interface EventRsvpRow {
+  event_id: string;
+  user_id: string;
+  response_status: EventRsvpStatus;
+  responded_at: string;
+}
+
 // Generic table shape — uses Row for select, permissive Insert/Update for writes.
 type Table<Row> = {
   Row: Row;
