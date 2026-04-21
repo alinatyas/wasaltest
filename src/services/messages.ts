@@ -41,25 +41,49 @@ export const messagesService = {
   },
 
   async listMyConversations(userId: string): Promise<ConversationSummary[]> {
-    // Fetch conversations the user participates in
+    // 1) Conversations the user participates in (+ wasal_id via embed on PK FK)
     const { data: parts, error: pErr } = await supabase
       .from("direct_conversation_participants")
-      .select("conversation_id, direct_conversations!inner(id, wasal_id)")
+      .select("conversation_id")
       .eq("user_id", userId);
     if (pErr) throw pErr;
 
-    const convIds = (parts ?? []).map((p) => p.conversation_id);
+    const convIds = Array.from(new Set((parts ?? []).map((p) => p.conversation_id)));
     if (convIds.length === 0) return [];
 
-    // Other participants
+    // 2) Conversation rows (for wasal_id)
+    const { data: convs, error: cErr } = await supabase
+      .from("direct_conversations")
+      .select("id, wasal_id")
+      .in("id", convIds);
+    if (cErr) throw cErr;
+    const wasalByConv = new Map((convs ?? []).map((c) => [c.id, c.wasal_id]));
+
+    // 3) Other participants in those conversations
     const { data: others, error: oErr } = await supabase
       .from("direct_conversation_participants")
-      .select("conversation_id, user_id, profile:profiles!direct_conversation_participants_user_id_fkey(id,display_name,avatar_url)")
+      .select("conversation_id, user_id")
       .in("conversation_id", convIds)
       .neq("user_id", userId);
     if (oErr) throw oErr;
 
-    // Last message per conversation
+    // 4) Profiles for the other participants — explicit lookup, no FK embed
+    const otherIds = Array.from(new Set((others ?? []).map((o) => o.user_id)));
+    const { data: profiles, error: prErr } = otherIds.length
+      ? await supabase
+          .from("profiles")
+          .select("id, display_name, avatar_url")
+          .in("id", otherIds)
+      : { data: [], error: null };
+    if (prErr) throw prErr;
+    const profileById = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+    const otherByConv = new Map<string, ConversationSummary["other"]>();
+    for (const o of others ?? []) {
+      otherByConv.set(o.conversation_id, profileById.get(o.user_id) ?? null);
+    }
+
+    // 5) Last message per conversation
     const { data: msgs, error: mErr } = await supabase
       .from("direct_messages")
       .select("conversation_id, body, created_at")
@@ -74,16 +98,12 @@ export const messagesService = {
       }
     }
 
-    return (parts ?? []).map((p) => {
-      const wasalId = (p as unknown as { direct_conversations: { wasal_id: string } }).direct_conversations.wasal_id;
-      const other = (others ?? []).find((o) => o.conversation_id === p.conversation_id) as unknown as
-        | { profile: ConversationSummary["other"] }
-        | undefined;
-      const last = lastByConv.get(p.conversation_id);
+    return convIds.map((id) => {
+      const last = lastByConv.get(id);
       return {
-        id: p.conversation_id,
-        wasal_id: wasalId,
-        other: other?.profile ?? null,
+        id,
+        wasal_id: wasalByConv.get(id) ?? "",
+        other: otherByConv.get(id) ?? null,
         last_message: last?.body ?? null,
         last_at: last?.at ?? null,
       };
