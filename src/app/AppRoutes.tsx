@@ -33,6 +33,11 @@ import AdminUpdate from "@/features/admin/pages/AdminUpdate";
 import AdminPoll from "@/features/admin/pages/AdminPoll";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 
+import MosqueSchedule from "@/features/mosque/pages/MosqueSchedule";
+import NewScheduleEntry from "@/features/mosque/pages/NewScheduleEntry";
+import PrayerNotificationsPage from "@/features/mosque/pages/PrayerNotificationsPage";
+import MosqueAdminSettings from "@/features/mosque/pages/MosqueAdminSettings";
+
 import RequireAuth from "@/features/auth/RequireAuth";
 
 /**
@@ -82,6 +87,12 @@ const AppRoutes = () => (
     <Route path={ROUTES.adminAnnounce} element={guarded(<AdminAnnounce />)} />
     <Route path={ROUTES.adminUpdate} element={guarded(<AdminUpdate />)} />
     <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
+
+    {/* Mosque-only religious services */}
+    <Route path={ROUTES.mosqueSchedule} element={guarded(<MosqueSchedule />)} />
+    <Route path={ROUTES.mosqueScheduleNew} element={guarded(<NewScheduleEntry />)} />
+    <Route path={ROUTES.mosqueNotifications} element={guarded(<PrayerNotificationsPage />)} />
+    <Route path={ROUTES.mosqueAdminSettings} element={guarded(<MosqueAdminSettings />)} />
 
     <Route path="*" element={<NotFound />} />
   </Routes>

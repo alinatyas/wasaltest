@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
-  HelpCircle, Calendar, Sparkles, Pin, MessageSquare,
+  HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon,
 } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES, toFeedPost } from "@/shared/constants/routes";
@@ -12,6 +12,10 @@ import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { feedService, type FeedPostWithAuthor } from "@/services/feed";
 import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
+import PrayerCard from "@/features/mosque/components/PrayerCard";
+import { mosqueService } from "@/services/mosque";
+import { toast } from "@/hooks/use-toast";
+import { toChatThread } from "@/shared/constants/routes";
 import type { FeedPostType, WasalMembership } from "@/shared/types/database";
 
 const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
@@ -148,6 +152,13 @@ const HomePage = () => {
             : <QuickAction icon={Heart} label="Welfare" onClick={() => navigate(ROUTES.welfare)} />}
         </div>
 
+        {wasal?.gathering_point_type === "mosque" && (
+          <>
+            <PrayerCard wasal={wasal} />
+            <MosqueQuickRow wasalId={wasal.id} />
+          </>
+        )}
+
         {isAdmin && (
           <div className="mx-4 mt-4 grid grid-cols-2 gap-2">
             <button
@@ -251,5 +262,48 @@ const QuickAction = ({
     <span className="text-[10px] font-medium text-foreground">{label}</span>
   </button>
 );
+
+/**
+ * Mosque-only secondary row: Ask the Imam (private DM) + Mosque schedule.
+ * Visible only when the active wasal is a mosque (gated by the parent).
+ */
+const MosqueQuickRow = ({ wasalId }: { wasalId: string }) => {
+  const navigate = useNavigate();
+  const [opening, setOpening] = useState(false);
+
+  const askImam = async () => {
+    setOpening(true);
+    try {
+      const conv = await mosqueService.askImam(wasalId);
+      navigate(toChatThread(conv));
+    } catch (e) {
+      toast({
+        title: "Couldn't open Ask the Imam",
+        description: (e as Error).message,
+        variant: "destructive",
+      });
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  return (
+    <div className="mx-4 mt-3 grid grid-cols-2 gap-2">
+      <button
+        onClick={askImam}
+        disabled={opening}
+        className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium disabled:opacity-60"
+      >
+        <Moon size={14} /> {opening ? "Opening…" : "Ask the Imam"}
+      </button>
+      <button
+        onClick={() => navigate("/mosque/schedule")}
+        className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium"
+      >
+        <Calendar size={14} /> Mosque Schedule
+      </button>
+    </div>
+  );
+};
 
 export default HomePage;

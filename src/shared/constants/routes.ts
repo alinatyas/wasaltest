@@ -43,6 +43,12 @@ export const ROUTES = {
   adminAnnounce: "/admin/announce",
   adminUpdate: "/admin/update",
   adminPoll: "/admin/poll",
+
+  // Mosque-only religious services
+  mosqueSchedule: "/mosque/schedule",
+  mosqueScheduleNew: "/mosque/schedule/new",
+  mosqueNotifications: "/mosque/notifications",
+  mosqueAdminSettings: "/mosque/admin",
 } as const;
 
 /** Helpers for dynamic params */
