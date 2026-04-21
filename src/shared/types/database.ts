@@ -38,12 +38,25 @@ export interface Wasal {
   address: string | null;
   center_lat: number | null;
   center_lng: number | null;
-  /** GeoJSON polygon — placeholder for future PostGIS. */
+  /** Coverage radius for the Phase-1 circular zone (meters). */
+  radius_meters: number | null;
+  /**
+   * Discriminated zone payload. Phase 1 stores:
+   *   { type: "circle", center: { lat, lng }, radius_meters }
+   * Phase 2 (future) will store:
+   *   { type: "polygon", coordinates: number[][][] }
+   */
+  zone_data: ZoneData | null;
+  /** GeoJSON polygon — placeholder kept for legacy/PostGIS path. */
   boundary_geojson: unknown | null;
   created_by: string;
   created_at: string;
   updated_at: string;
 }
+
+export type ZoneData =
+  | { type: "circle"; center: { lat: number; lng: number }; radius_meters: number }
+  | { type: "polygon"; coordinates: number[][][] };
 
 export interface WasalMembership {
   id: string;
