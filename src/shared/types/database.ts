@@ -242,6 +242,74 @@ export interface EventRsvpRow {
   responded_at: string;
 }
 
+// ---------- Welfare (migration 0015) ---------------------------------
+
+export type WelfareCheckinType = "im_ok" | "admin_manual";
+export type WelfareAlertStatus = "open" | "acknowledged" | "resolved";
+export type WelfareActionType =
+  | "contacted_member"
+  | "alerted_neighbor"
+  | "acknowledged"
+  | "resolved"
+  | "note";
+
+export interface WelfareProfile {
+  id: string;
+  wasal_id: string;
+  user_id: string;
+  is_monitored: boolean;
+  monitoring_reason: string | null;
+  inactivity_threshold_days: number;
+  nearest_neighbor_user_id: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WelfareCheckin {
+  id: string;
+  wasal_id: string;
+  user_id: string;
+  checked_in_at: string;
+  checkin_type: WelfareCheckinType;
+  created_at: string;
+}
+
+export interface WelfareAlert {
+  id: string;
+  wasal_id: string;
+  user_id: string;
+  days_inactive: number;
+  status: WelfareAlertStatus;
+  assigned_to_user_id: string | null;
+  created_at: string;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+}
+
+export interface WelfareAction {
+  id: string;
+  welfare_alert_id: string;
+  action_by_user_id: string;
+  action_type: WelfareActionType;
+  notes: string | null;
+  created_at: string;
+}
+
+/** Combined per-monitored-member view returned by get_welfare_status RPC. */
+export interface WelfareStatusRow {
+  user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  is_monitored: boolean;
+  monitoring_reason: string | null;
+  inactivity_threshold_days: number;
+  nearest_neighbor_user_id: string | null;
+  last_checkin_at: string | null;
+  days_inactive: number | null;
+  open_alert_id: string | null;
+}
+
 // Generic table shape — uses Row for select, permissive Insert/Update for writes.
 type Table<Row> = {
   Row: Row;
