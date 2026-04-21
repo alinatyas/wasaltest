@@ -95,6 +95,8 @@ const ProfilePage = () => {
         bio: bio.trim() || null,
         skills,
         is_location_visible: locVisible,
+        is_name_visible: nameVisible,
+        is_avatar_visible: avatarVisible,
         approx_lat: locVisible ? approxLat : null,
         approx_lng: locVisible ? approxLng : null,
       });
