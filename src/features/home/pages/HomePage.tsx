@@ -51,62 +51,50 @@ const HomePage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { profile } = useProfile();
-  const { wasal, loading: wasalLoading } = useActiveWasal();
+  const { wasal, loading: wasalLoading, setActive } = useActiveWasal();
   const [posts, setPosts] = useState<FeedPostWithAuthor[]>([]);
   const [membership, setMembership] = useState<WasalMembership | null>(null);
+  const [membershipChecked, setMembershipChecked] = useState(false);
 
   // Load membership + posts
   useEffect(() => {
     if (!wasal || !user) return;
     let cancelled = false;
+    setMembershipChecked(false);
     Promise.all([
       membershipsService.getMyMembership(wasal.id, user.id),
       feedService.list(wasal.id),
-    ]).then(([m, p]) => {
-      if (cancelled) return;
-      setMembership(m);
-      setPosts(p);
-    });
+    ])
+      .then(([m, p]) => {
+        if (cancelled) return;
+        setMembership(m);
+        setPosts(p);
+      })
+      .finally(() => { if (!cancelled) setMembershipChecked(true); });
     return () => { cancelled = true; };
   }, [wasal, user]);
 
-  // Realtime: refresh on any change to feed_posts in this Wasal.
-  // (Covers inserts, pin/unpin updates, and deletes.)
+  // G1 — Access guard: if user isn't an approved member of the active Wasal,
+  // clear it and route them back to discovery.
   useEffect(() => {
-    if (!wasal) return;
-    const channel = supabase
-      .channel(`feed:${wasal.id}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "feed_posts", filter: `wasal_id=eq.${wasal.id}` },
-        () => { void feedService.list(wasal.id).then(setPosts); },
-      )
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [wasal]);
+    if (!membershipChecked || !wasal) return;
+    if (!membership || membership.status !== "approved") {
+      setActive(null);
+      navigate(ROUTES.findWasal, { replace: true });
+    }
+  }, [membershipChecked, membership, wasal, setActive, navigate]);
 
-  // No wasal yet → guide them
-  if (!wasalLoading && !wasal) {
-    return (
-      <div className="flex flex-col h-full bg-background">
-        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
-          <MapPin size={40} className="text-primary mb-3" />
-          <h2 className="text-lg font-bold">No community yet</h2>
-          <p className="text-sm text-muted-foreground mt-1 mb-6">Join an existing Wasal or create one.</p>
-          <button
-            onClick={() => navigate(ROUTES.findWasal)}
-            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold mb-2"
-          >
-            Find a Wasal
-          </button>
-          <button
-            onClick={() => navigate(ROUTES.createWasal)}
-            className="w-full py-3 rounded-xl border border-border font-semibold"
-          >
-            Create New Wasal
-          </button>
-        </div>
+...
         <BottomNav />
+      </div>
+    );
+  }
+
+  // While we verify membership, render a minimal loader instead of Home chrome.
+  if (wasal && (!membershipChecked || !membership || membership.status !== "approved")) {
+    return (
+      <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
+        Loading…
       </div>
     );
   }
