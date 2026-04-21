@@ -108,15 +108,39 @@ export const membershipsService = {
     return data ?? null;
   },
 
+  /**
+   * Pending join requests for a Wasal, with author profile stitched in.
+   *
+   * NOTE: We deliberately do NOT use a PostgREST embed
+   * (`profile:profiles!wasal_join_requests_user_id_fkey(...)`) because the
+   * FK from wasal_join_requests.user_id → public.profiles(id) (added in
+   * migration 0002) may be missing in some environments and causes
+   * PostgREST to throw "Could not find a relationship". We fetch profiles
+   * in a second query and stitch client-side — same pattern as feedService.
+   */
   async listPendingRequests(wasalId: string): Promise<JoinRequestWithProfile[]> {
     const { data, error } = await supabase
       .from("wasal_join_requests")
-      .select("*, profile:profiles!wasal_join_requests_user_id_fkey(id,display_name,avatar_url,skills)")
+      .select("*")
       .eq("wasal_id", wasalId)
       .eq("status", "pending")
       .order("created_at", { ascending: true });
     if (error) throw error;
-    return (data ?? []) as unknown as JoinRequestWithProfile[];
+    const rows = (data ?? []) as WasalJoinRequest[];
+    if (rows.length === 0) return [];
+
+    const ids = Array.from(new Set(rows.map((r) => r.user_id)));
+    const { data: profiles, error: pErr } = await supabase
+      .from("profiles")
+      .select("id,display_name,avatar_url,skills")
+      .in("id", ids);
+    if (pErr) throw pErr;
+    const byId = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+    return rows.map((r) => ({
+      ...r,
+      profile: byId.get(r.user_id) ?? null,
+    })) as JoinRequestWithProfile[];
   },
 
   async decideRequest(
