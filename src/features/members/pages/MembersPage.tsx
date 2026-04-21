@@ -16,6 +16,7 @@ const initials = (name?: string | null) =>
 const MembersPage = () => {
   const navigate = useNavigate();
   const { wasal } = useActiveWasal();
+  const { user } = useAuth();
   const [search, setSearch] = useState("");
   const [members, setMembers] = useState<MemberWithProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +27,6 @@ const MembersPage = () => {
     skillsService.list().then(setCatalog).catch(() => setCatalog([]));
   }, []);
 
-  const { user } = useAuth();
 
   useEffect(() => {
     if (!wasal || !user) return;
