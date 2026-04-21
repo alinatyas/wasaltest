@@ -1,25 +1,10 @@
 -- =====================================================================
--- Migration 0006 — Private Messaging, Public Questions & Expert Roles
--- Run this ONCE in the Supabase SQL Editor.
+-- Migration 0006b — Messaging, Questions & Expert Roles (post-enum)
+-- RUN THIS AFTER 0006a has been executed and committed.
 -- Idempotent: safe to re-run.
---
--- Adds:
---   1) 'question' value to feed_post_type enum (public community questions)
---   2) is_expert flag + expert_title on wasal_memberships
---   3) RLS allowing approved members to post questions (not just admins)
---   4) RLS allowing members to mark a feed_post answered by replying — kept
---      simple: inserts allowed for type='question', everything else stays
---      admin-only (announcements/welcome/system).
---   5) Helper RPC list_wasal_experts(_wasal_id) for the experts directory.
---   6) Performance indexes for messaging.
 -- =====================================================================
 
--- 1) Extend feed_post_type with 'question'
-do $$ begin
-  alter type feed_post_type add value if not exists 'question';
-exception when duplicate_object then null; end $$;
-
--- 2) Expert role columns on wasal_memberships
+-- 1) Expert role columns on wasal_memberships
 alter table public.wasal_memberships
   add column if not exists is_expert    boolean not null default false,
   add column if not exists expert_title text;
@@ -27,8 +12,8 @@ alter table public.wasal_memberships
 create index if not exists memberships_expert_idx
   on public.wasal_memberships (wasal_id) where is_expert = true;
 
--- 3) Replace feed insert policy to allow members to post questions
--- (admins still post announcements; members can now post questions).
+-- 2) Replace feed insert policy: members may post type='question',
+--    admins may post any type. Both must be approved members.
 drop policy if exists feed_insert_admin on public.feed_posts;
 drop policy if exists feed_insert_member_question on public.feed_posts;
 drop policy if exists feed_insert on public.feed_posts;
@@ -38,9 +23,7 @@ create policy feed_insert on public.feed_posts
     author_id = auth.uid()
     and public.is_wasal_member(wasal_id, auth.uid())
     and (
-      -- admins may post any type
       public.is_wasal_admin(wasal_id, auth.uid())
-      -- regular members may only post 'question'
       or type = 'question'
     )
   );
@@ -54,16 +37,14 @@ create policy feed_delete on public.feed_posts
     or (author_id = auth.uid() and type = 'question')
   );
 
--- 4) Performance indexes for direct messaging
+-- 3) Performance indexes for direct messaging
 create index if not exists dm_messages_sender_idx
   on public.direct_messages (sender_id, created_at);
 
 create index if not exists dm_conv_wasal_idx
   on public.direct_conversations (wasal_id);
 
--- 5) Experts directory RPC: returns approved members flagged as experts
---    in a wasal, joined with profile basics. RLS-safe via SECURITY DEFINER
---    that re-checks the caller is an approved member.
+-- 4) Experts directory RPC
 create or replace function public.list_wasal_experts(_wasal_id uuid)
 returns table (
   user_id       uuid,
@@ -95,5 +76,4 @@ begin
     order by m.role desc, p.display_name asc;
 end $$;
 
--- Reload PostgREST so the new column / enum value / RPC are visible.
 notify pgrst, 'reload schema';
