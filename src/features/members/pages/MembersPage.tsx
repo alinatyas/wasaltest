@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X } from "lucide-react";
+import { Search, X, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
@@ -22,6 +22,7 @@ const MembersPage = () => {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Skill[]>([]);
   const [activeSkills, setActiveSkills] = useState<string[]>([]);
+  const [expertsOnly, setExpertsOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,9 +73,11 @@ const MembersPage = () => {
       const matchesSearch = !q || name.includes(q);
       const memberSkills = m.profile?.skills ?? [];
       const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
-      return matchesSearch && matchesSkills;
+      const isExpert = m.is_expert || m.role === "main_admin" || m.role === "deputy_admin";
+      const matchesExpert = !expertsOnly || isExpert;
+      return matchesSearch && matchesSkills && matchesExpert;
     });
-  }, [members, search, activeSkills]);
+  }, [members, search, activeSkills, expertsOnly]);
 
   return (
     <div className="flex flex-col h-full bg-background">
