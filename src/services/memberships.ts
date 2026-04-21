@@ -97,12 +97,6 @@ export const membershipsService = {
   },
 
   async decideRequest(
-    requestId: string,
-    decision: Extract<MembershipStatus, "approved" | "declined">,
-    reviewerId: string,
-  ): Promise<void> {
-    const { error } = await supabase
-      .from("wasal_join_requests")
   async decideRequest(
     requestId: string,
     decision: Extract<MembershipStatus, "approved" | "declined">,
