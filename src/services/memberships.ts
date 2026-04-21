@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { profilesService } from "@/services/profiles";
 import type {
   WasalMembership,
   WasalJoinRequest,
@@ -37,49 +38,26 @@ export const membershipsService = {
     return data ?? null;
   },
 
-  /**
-   * Return the approved member list for a Wasal, joined to profile data
-   * for the discovery directory.
-   *
-   * Scoping (defence in depth):
-   *   - Caller must pass `viewerId`; we verify they are an APPROVED member
-   *     of the same Wasal before issuing the discovery query. This stops
-   *     accidental cross-Wasal lookups even if RLS is misconfigured.
-   *   - The query itself filters status='approved', so pending/declined/
-   *     removed users never appear.
-   *   - RLS (`profiles_select_co_members` + `memberships_select`) provides
-   *     the authoritative server-side enforcement.
-   *
-   * Underlying SQL (PostgREST):
-   *   select wm.*, p.id, p.display_name, p.avatar_url, p.skills,
-   *          p.account_type, p.bio, p.street_label, p.zone_label,
-   *          p.is_location_visible
-   *   from wasal_memberships wm
-   *   join profiles p on p.id = wm.user_id   -- via wasal_memberships_user_id_fkey
-   *   where wm.wasal_id = :wasalId
-   *     and wm.status = 'approved'
-   *   order by wm.joined_at desc;
-   */
   async listApprovedMembers(wasalId: string, viewerId: string): Promise<MemberWithProfile[]> {
-    // 1) Verify viewer is themselves an approved member of this Wasal.
     const mine = await this.getMyMembership(wasalId, viewerId);
-    if (!mine || mine.status !== "approved") {
-      // Not a member → no discovery access. Return empty rather than throw
-      // so the UI can render its empty state cleanly.
-      return [];
-    }
+    if (!mine || mine.status !== "approved") return [];
 
-    // 2) Fetch approved members of the same Wasal joined to their profiles.
     const { data, error } = await supabase
       .from("wasal_memberships")
-      .select(
-        "*, profile:profiles!wasal_memberships_user_id_fkey(id,display_name,avatar_url,skills,account_type,bio,street_label,zone_label,is_location_visible)",
-      )
+      .select("*")
       .eq("wasal_id", wasalId)
       .eq("status", "approved")
       .order("joined_at", { ascending: false });
     if (error) throw error;
-    return (data ?? []) as unknown as MemberWithProfile[];
+
+    const memberships = (data ?? []) as WasalMembership[];
+    const profiles = await profilesService.listByIds(memberships.map((member) => member.user_id));
+    const profilesById = new Map(profiles.map((profile) => [profile.id, profile]));
+
+    return memberships.map((member) => ({
+      ...member,
+      profile: profilesById.get(member.user_id) ?? null,
+    }));
   },
 
   async submitJoinRequest(wasalId: string, userId: string, message?: string): Promise<WasalJoinRequest> {

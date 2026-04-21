@@ -22,31 +22,40 @@ const MembersPage = () => {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Skill[]>([]);
   const [activeSkills, setActiveSkills] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     skillsService.list().then(setCatalog).catch(() => setCatalog([]));
   }, []);
 
-
   useEffect(() => {
-    if (!wasal || !user) return;
+    if (!wasal || !user) {
+      setMembers([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     let cancelled = false;
     setLoading(true);
+    setError(null);
+
     membershipsService.listApprovedMembers(wasal.id, user.id)
       .then((rows) => {
         if (cancelled) return;
         setMembers(rows);
         setLoading(false);
       })
-      .catch(() => {
+      .catch((err: Error) => {
         if (cancelled) return;
         setMembers([]);
+        setError(err.message || "Couldn't load members right now.");
         setLoading(false);
       });
+
     return () => { cancelled = true; };
   }, [wasal, user]);
 
-  // Only show skills that at least one member has — keeps the chip row useful.
   const availableSkills = useMemo(() => {
     const inUse = new Set<string>();
     members.forEach((m) => (m.profile?.skills ?? []).forEach((s) => inUse.add(s)));
@@ -61,7 +70,6 @@ const MembersPage = () => {
     return members.filter((m) => {
       const name = (m.profile?.display_name ?? "").toLowerCase();
       const matchesSearch = !q || name.includes(q);
-      // multi-skill = AND (member must have ALL selected skills)
       const memberSkills = m.profile?.skills ?? [];
       const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
       return matchesSearch && matchesSkills;
@@ -120,7 +128,13 @@ const MembersPage = () => {
 
       <div className="flex-1 overflow-y-auto px-4 space-y-2 scrollbar-hide pb-4">
         {loading && <p className="text-sm text-muted-foreground py-6 text-center">Loading…</p>}
-        {!loading && filtered.length === 0 && (
+        {!loading && error && (
+          <div className="py-10 text-center">
+            <p className="text-sm text-destructive">Couldn't load members.</p>
+            <p className="text-xs text-muted-foreground mt-2 break-words">{error}</p>
+          </div>
+        )}
+        {!loading && !error && filtered.length === 0 && (
           <div className="py-10 text-center">
             <p className="text-sm text-muted-foreground">
               {members.length === 0 ? "No members yet." : "No members match those filters."}
