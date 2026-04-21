@@ -23,8 +23,19 @@ export interface Profile {
   skills: string[];
   phone: string | null;
   email: string | null;
+  bio: string | null;
+  approx_lat: number | null;
+  approx_lng: number | null;
+  is_location_visible: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface Skill {
+  id: string;
+  name: string;
+  category: string | null;
+  created_at: string;
 }
 
 export interface Wasal {

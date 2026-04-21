@@ -11,7 +11,18 @@ export interface JoinRequestWithProfile extends WasalJoinRequest {
 }
 
 export interface MemberWithProfile extends WasalMembership {
-  profile: Pick<Profile, "id" | "display_name" | "avatar_url" | "skills" | "account_type"> | null;
+  profile: Pick<
+    Profile,
+    | "id"
+    | "display_name"
+    | "avatar_url"
+    | "skills"
+    | "account_type"
+    | "bio"
+    | "street_label"
+    | "zone_label"
+    | "is_location_visible"
+  > | null;
 }
 
 export const membershipsService = {
@@ -29,7 +40,9 @@ export const membershipsService = {
   async listApprovedMembers(wasalId: string): Promise<MemberWithProfile[]> {
     const { data, error } = await supabase
       .from("wasal_memberships")
-      .select("*, profile:profiles!wasal_memberships_user_id_fkey(id,display_name,avatar_url,skills,account_type)")
+      .select(
+        "*, profile:profiles!wasal_memberships_user_id_fkey(id,display_name,avatar_url,skills,account_type,bio,street_label,zone_label,is_location_visible)",
+      )
       .eq("wasal_id", wasalId)
       .eq("status", "approved")
       .order("joined_at", { ascending: false });
