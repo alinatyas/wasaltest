@@ -1,15 +1,51 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle, HelpCircle } from "lucide-react";
+import {
+  Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
+  HelpCircle, Calendar, Sparkles, Pin, MessageSquare,
+} from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
-import { ROUTES } from "@/shared/constants/routes";
+import { ROUTES, toFeedPost } from "@/shared/constants/routes";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useProfile } from "@/features/auth/hooks/useProfile";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { feedService, type FeedPostWithAuthor } from "@/services/feed";
 import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
-import type { WasalMembership } from "@/shared/types/database";
+import type { FeedPostType, WasalMembership } from "@/shared/types/database";
+
+const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
+  announcement: {
+    label: "Announcement",
+    icon: Megaphone,
+    classes: "bg-primary/15 text-primary",
+    cardClasses: "bg-primary/5 border-primary/30",
+  },
+  update: {
+    label: "Update",
+    icon: Calendar,
+    classes: "bg-secondary text-foreground",
+    cardClasses: "bg-card border-border",
+  },
+  welcome: {
+    label: "New member",
+    icon: Sparkles,
+    classes: "bg-accent/20 text-accent-foreground",
+    cardClasses: "bg-accent/5 border-accent/30",
+  },
+  question: {
+    label: "Question",
+    icon: HelpCircle,
+    classes: "bg-accent text-accent-foreground",
+    cardClasses: "bg-accent/5 border-accent/30",
+  },
+  system: {
+    label: "System",
+    icon: Sparkles,
+    classes: "bg-muted text-muted-foreground",
+    cardClasses: "bg-card border-border",
+  },
+};
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -34,14 +70,15 @@ const HomePage = () => {
     return () => { cancelled = true; };
   }, [wasal, user]);
 
-  // Realtime new posts
+  // Realtime: refresh on any change to feed_posts in this Wasal.
+  // (Covers inserts, pin/unpin updates, and deletes.)
   useEffect(() => {
     if (!wasal) return;
     const channel = supabase
       .channel(`feed:${wasal.id}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "feed_posts", filter: `wasal_id=eq.${wasal.id}` },
+        { event: "*", schema: "public", table: "feed_posts", filter: `wasal_id=eq.${wasal.id}` },
         () => { void feedService.list(wasal.id).then(setPosts); },
       )
       .subscribe();
@@ -90,12 +127,20 @@ const HomePage = () => {
         </div>
 
         {isAdmin && (
-          <button
-            onClick={() => navigate(ROUTES.adminAnnounce)}
-            className="mx-4 mt-4 w-[calc(100%-2rem)] flex items-center gap-3 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-sm"
-          >
-            <Megaphone size={16} /> Post a new announcement
-          </button>
+          <div className="mx-4 mt-4 grid grid-cols-2 gap-2">
+            <button
+              onClick={() => navigate(ROUTES.adminAnnounce)}
+              className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium"
+            >
+              <Megaphone size={14} /> Announcement
+            </button>
+            <button
+              onClick={() => navigate(ROUTES.adminUpdate)}
+              className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium"
+            >
+              <Calendar size={14} /> Post update
+            </button>
+          </div>
         )}
 
         <button
@@ -112,31 +157,34 @@ const HomePage = () => {
           )}
           <div className="space-y-3">
             {posts.map((p) => {
-              const isQuestion = p.type === "question";
+              const meta = TYPE_META[p.type] ?? TYPE_META.announcement;
+              const TypeIcon = meta.icon;
               return (
                 <article
                   key={p.id}
-                  className={`rounded-xl p-4 shadow-sm border ${
-                    isQuestion ? "bg-accent/5 border-accent/30" : "bg-card border-border"
-                  }`}
+                  onClick={() => navigate(toFeedPost(p.id))}
+                  className={`rounded-xl p-4 shadow-sm border cursor-pointer active:scale-[0.99] transition-transform ${meta.cardClasses}`}
                 >
                   <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1 ${meta.classes}`}>
+                      <TypeIcon size={10} /> {meta.label}
+                    </span>
                     {p.pinned && (
-                      <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium">
-                        📌 Pinned
-                      </span>
-                    )}
-                    {isQuestion && (
-                      <span className="text-[10px] bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
-                        <HelpCircle size={10} /> Question
+                      <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                        <Pin size={10} /> Pinned
                       </span>
                     )}
                   </div>
-                  {p.title && <h4 className="text-sm font-semibold text-foreground mt-1">{p.title}</h4>}
-                  <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line">{p.body}</p>
-                  <p className="text-[10px] text-muted-foreground mt-2">
-                    {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
-                  </p>
+                  {p.title && <h4 className="text-sm font-semibold text-foreground mt-1.5">{p.title}</h4>}
+                  <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line line-clamp-4">{p.body}</p>
+                  <div className="flex items-center justify-between mt-2">
+                    <p className="text-[10px] text-muted-foreground">
+                      {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
+                    </p>
+                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                      <MessageSquare size={10} /> {p.comment_count ?? 0}
+                    </span>
+                  </div>
                 </article>
               );
             })}
