@@ -27,6 +27,10 @@ export interface Profile {
   approx_lat: number | null;
   approx_lng: number | null;
   is_location_visible: boolean;
+  /** Privacy: when false, co-Wasal members see a generic label instead of display_name. */
+  is_name_visible: boolean;
+  /** Privacy: when false, co-Wasal members see a neutral placeholder instead of avatar/initials. */
+  is_avatar_visible: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -80,6 +84,10 @@ export interface WasalMembership {
   is_expert: boolean;
   expert_title: string | null;
   joined_at: string | null;
+  /** Set by leave_wasal RPC when the member self-leaves. */
+  left_at: string | null;
+  /** Optional farewell message captured by leave_wasal RPC. */
+  farewell_message: string | null;
   created_at: string;
 }
 
