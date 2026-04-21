@@ -30,6 +30,9 @@ export const ROUTES = {
   createEvent: "/events/create",
   chat: "/chat",
   chatThread: "/chat/:id",
+  groupChatThread: "/chat/group/:id",
+  groupChatCreate: "/chat/group/new",
+  moderationAlerts: "/admin/alerts",
   profile: "/profile",
 
   // Secondary
@@ -56,4 +59,5 @@ export const ROUTES = {
 export const toJoinWasal = (id: string) => `/join-wasal/${id}`;
 export const toMemberProfile = (id: string) => `/members/${id}`;
 export const toChatThread = (id: string) => `/chat/${id}`;
+export const toGroupChatThread = (id: string) => `/chat/group/${id}`;
 export const toFeedPost = (id: string) => `/feed/${id}`;

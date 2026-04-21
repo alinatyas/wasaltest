@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon, Image } from "lucide-react";
+import { Megaphone, Users, UserPlus, Check, X, Calendar, Moon, Image, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
@@ -8,6 +8,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { wasalsService } from "@/services/wasals";
 import { membershipsService, type JoinRequestWithProfile } from "@/services/memberships";
+import { moderationService } from "@/services/moderation";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
 import type { Wasal } from "@/shared/types/database";
@@ -27,6 +28,7 @@ const AdminPage = () => {
 
   const [requests, setRequests] = useState<JoinRequestWithProfile[]>([]);
   const [memberCount, setMemberCount] = useState(0);
+  const [openAlerts, setOpenAlerts] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,12 +69,14 @@ const AdminPage = () => {
       setLoading(true);
       setError(null);
       try {
-        const [reqs, count] = await Promise.all([
+        const [reqs, count, alertCount] = await Promise.all([
           membershipsService.listPendingRequests(adminWasal.id),
           membershipsService.getApprovedMemberCount(adminWasal.id),
+          moderationService.openAlertCount(adminWasal.id).catch(() => 0),
         ]);
         setRequests(reqs);
         setMemberCount(count);
+        setOpenAlerts(alertCount);
       } catch (e) {
         const msg = (e as Error).message;
         setError(msg);
@@ -174,6 +178,18 @@ const AdminPage = () => {
           </Button>
           <Button onClick={() => navigate(ROUTES.mediaModerate)} variant="outline" className="w-full py-5 rounded-xl gap-2">
             <Image size={16} /> Moderate Media
+          </Button>
+          <Button
+            onClick={() => navigate(ROUTES.moderationAlerts)}
+            variant="outline"
+            className="w-full py-5 rounded-xl gap-2 relative"
+          >
+            <AlertTriangle size={16} /> Moderation Alerts
+            {openAlerts > 0 && (
+              <span className="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground font-bold">
+                {openAlerts}
+              </span>
+            )}
           </Button>
           {adminWasal.gathering_point_type === "mosque" && (
             <Button onClick={() => navigate(ROUTES.mosqueAdminSettings)} variant="outline" className="w-full py-5 rounded-xl gap-2">
