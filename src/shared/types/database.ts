@@ -332,6 +332,10 @@ export interface Database {
       direct_conversations: Table<DirectConversation>;
       direct_conversation_participants: Table<DirectConversationParticipant>;
       direct_messages: Table<DirectMessage>;
+      group_conversations: Table<Record<string, unknown>>;
+      group_messages: Table<Record<string, unknown>>;
+      message_reports: Table<Record<string, unknown>>;
+      moderation_alerts: Table<Record<string, unknown>>;
     };
     Views: Record<string, never>;
     Functions: {
