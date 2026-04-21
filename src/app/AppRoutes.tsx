@@ -26,6 +26,7 @@ import ChatThread from "@/features/chat/pages/ChatThread";
 import ServicesPage from "@/features/services/pages/ServicesPage";
 import CreateService from "@/features/services/pages/CreateService";
 import MediaPage from "@/features/media/pages/MediaPage";
+import MediaModeration from "@/features/media/pages/MediaModeration";
 import WelfarePage from "@/features/welfare/pages/WelfarePage";
 import AdminPage from "@/features/admin/pages/AdminPage";
 import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
@@ -80,6 +81,7 @@ const AppRoutes = () => (
     <Route path={ROUTES.services} element={guarded(<ServicesPage />)} />
     <Route path={ROUTES.createService} element={guarded(<CreateService />)} />
     <Route path={ROUTES.media} element={guarded(<MediaPage />)} />
+    <Route path={ROUTES.mediaModerate} element={guarded(<MediaModeration />)} />
     <Route path={ROUTES.welfare} element={guarded(<WelfarePage />)} />
 
     {/* Admin */}

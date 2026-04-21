@@ -51,6 +51,8 @@ export interface Wasal {
   center_lng: number | null;
   /** Coverage radius for the Phase-1 circular zone (meters). */
   radius_meters: number | null;
+  /** When true, new media uploads start as `pending` and require admin approval. */
+  media_preapproval_enabled?: boolean;
   /**
    * Discriminated zone payload. Phase 1 stores:
    *   { type: "circle", center: { lat, lng }, radius_meters }
