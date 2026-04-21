@@ -97,7 +97,6 @@ export const membershipsService = {
   },
 
   async decideRequest(
-  async decideRequest(
     requestId: string,
     decision: Extract<MembershipStatus, "approved" | "declined">,
     reviewerId: string,
