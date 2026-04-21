@@ -11,7 +11,7 @@ export type GatheringPointType = "mosque" | "majlis" | "social_center" | "reside
 export type MembershipPolicy = "open" | "approval" | "invite_only";
 export type WasalRole = "member" | "main_admin" | "deputy_admin";
 export type MembershipStatus = "pending" | "approved" | "declined" | "removed";
-export type FeedPostType = "announcement" | "welcome" | "system";
+export type FeedPostType = "announcement" | "welcome" | "system" | "question";
 
 export interface Profile {
   id: string;
@@ -75,8 +75,19 @@ export interface WasalMembership {
   user_id: string;
   role: WasalRole;
   status: MembershipStatus;
+  is_expert: boolean;
+  expert_title: string | null;
   joined_at: string | null;
   created_at: string;
+}
+
+export interface ExpertEntry {
+  user_id: string;
+  display_name: string;
+  avatar_url: string | null;
+  expert_title: string | null;
+  role: WasalRole;
+  skills: string[];
 }
 
 export interface WasalJoinRequest {
@@ -145,6 +156,7 @@ export interface Database {
       is_wasal_member: { Args: { _wasal_id: string; _user_id: string }; Returns: boolean };
       is_wasal_admin: { Args: { _wasal_id: string; _user_id: string }; Returns: boolean };
       get_or_create_dm: { Args: { _wasal_id: string; _other_user: string }; Returns: string };
+      list_wasal_experts: { Args: { _wasal_id: string }; Returns: ExpertEntry[] };
     };
     Enums: {
       account_type: AccountType;

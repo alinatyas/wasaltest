@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle } from "lucide-react";
+import { Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle, HelpCircle } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -98,26 +98,48 @@ const HomePage = () => {
           </button>
         )}
 
+        <button
+          onClick={() => navigate(ROUTES.askQuestion)}
+          className="mx-4 mt-3 w-[calc(100%-2rem)] flex items-center gap-3 p-3 rounded-xl border border-dashed border-accent/60 text-accent-foreground text-sm bg-accent/5"
+        >
+          <HelpCircle size={16} className="text-accent" /> Ask the community a question
+        </button>
+
         <div className="mx-4 mt-4">
           <h3 className="text-sm font-semibold mb-3 text-foreground">📢 Community Feed</h3>
           {posts.length === 0 && (
             <p className="text-xs text-muted-foreground py-6 text-center">No posts yet. Stay tuned!</p>
           )}
           <div className="space-y-3">
-            {posts.map((p) => (
-              <article key={p.id} className="bg-card rounded-xl p-4 shadow-sm border border-border">
-                {p.pinned && (
-                  <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium">
-                    📌 Pinned
-                  </span>
-                )}
-                {p.title && <h4 className="text-sm font-semibold text-foreground mt-1">{p.title}</h4>}
-                <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line">{p.body}</p>
-                <p className="text-[10px] text-muted-foreground mt-2">
-                  {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
-                </p>
-              </article>
-            ))}
+            {posts.map((p) => {
+              const isQuestion = p.type === "question";
+              return (
+                <article
+                  key={p.id}
+                  className={`rounded-xl p-4 shadow-sm border ${
+                    isQuestion ? "bg-accent/5 border-accent/30" : "bg-card border-border"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {p.pinned && (
+                      <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium">
+                        📌 Pinned
+                      </span>
+                    )}
+                    {isQuestion && (
+                      <span className="text-[10px] bg-accent text-accent-foreground px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                        <HelpCircle size={10} /> Question
+                      </span>
+                    )}
+                  </div>
+                  {p.title && <h4 className="text-sm font-semibold text-foreground mt-1">{p.title}</h4>}
+                  <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line">{p.body}</p>
+                  <p className="text-[10px] text-muted-foreground mt-2">
+                    {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
+                  </p>
+                </article>
+              );
+            })}
           </div>
         </div>
       </div>

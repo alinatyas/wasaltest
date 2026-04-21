@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, X } from "lucide-react";
+import { Search, X, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
@@ -22,6 +22,7 @@ const MembersPage = () => {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Skill[]>([]);
   const [activeSkills, setActiveSkills] = useState<string[]>([]);
+  const [expertsOnly, setExpertsOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,9 +73,11 @@ const MembersPage = () => {
       const matchesSearch = !q || name.includes(q);
       const memberSkills = m.profile?.skills ?? [];
       const matchesSkills = activeSkills.every((s) => memberSkills.includes(s));
-      return matchesSearch && matchesSkills;
+      const isExpert = m.is_expert || m.role === "main_admin" || m.role === "deputy_admin";
+      const matchesExpert = !expertsOnly || isExpert;
+      return matchesSearch && matchesSkills && matchesExpert;
     });
-  }, [members, search, activeSkills]);
+  }, [members, search, activeSkills, expertsOnly]);
 
   return (
     <div className="flex flex-col h-full bg-background">
@@ -90,6 +93,17 @@ const MembersPage = () => {
             className="pl-9 rounded-xl h-10"
           />
         </div>
+
+        <button
+          onClick={() => setExpertsOnly((v) => !v)}
+          className={`mb-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border transition-colors ${
+            expertsOnly
+              ? "bg-accent text-accent-foreground border-accent"
+              : "bg-card text-foreground border-border"
+          }`}
+        >
+          <Sparkles size={12} /> Experts only
+        </button>
 
         {availableSkills.length > 0 && (
           <div className="mb-3">
@@ -167,12 +181,22 @@ const MembersPage = () => {
                   <p className="text-sm font-semibold text-foreground truncate">
                     {m.profile?.display_name ?? "Member"}
                   </p>
-                  {m.role !== "member" && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium uppercase">
-                      {m.role === "main_admin" ? "Admin" : "Deputy"}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {m.is_expert && m.role === "member" && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-accent/15 text-accent font-medium uppercase flex items-center gap-0.5">
+                        <Sparkles size={9} /> Expert
+                      </span>
+                    )}
+                    {m.role !== "member" && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium uppercase">
+                        {m.role === "main_admin" ? "Admin" : "Deputy"}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {m.expert_title && (
+                  <p className="text-[10px] text-accent font-medium mt-0.5">{m.expert_title}</p>
+                )}
                 {skills.length > 0 && (
                   <div className="flex flex-wrap gap-1 mt-1">
                     {skills.slice(0, 3).map((s) => (

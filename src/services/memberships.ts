@@ -5,6 +5,7 @@ import type {
   WasalJoinRequest,
   MembershipStatus,
   Profile,
+  ExpertEntry,
 } from "@/shared/types/database";
 
 export interface JoinRequestWithProfile extends WasalJoinRequest {
@@ -105,5 +106,12 @@ export const membershipsService = {
       .update({ status: decision, reviewed_by: reviewerId, reviewed_at: new Date().toISOString() })
       .eq("id", requestId);
     if (error) throw error;
+  },
+
+  /** Returns experts (admins + flagged experts) for a wasal via SECURITY DEFINER RPC. */
+  async listExperts(wasalId: string): Promise<ExpertEntry[]> {
+    const { data, error } = await supabase.rpc("list_wasal_experts", { _wasal_id: wasalId });
+    if (error) throw error;
+    return (data ?? []) as ExpertEntry[];
   },
 };
