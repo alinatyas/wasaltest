@@ -26,6 +26,13 @@ export interface PollResultRow {
   vote_count: number;
 }
 
+interface PollResultRpcRow {
+  option_id: string;
+  option_label: string;
+  option_pos: number;
+  vote_count: number | string;
+}
+
 export interface PollWithOptions extends Poll {
   options: PollOption[];
   results: PollResultRow[];
@@ -69,8 +76,10 @@ export const pollsService = {
       list.map((p) =>
         supabase.rpc("get_poll_results", { _poll_id: p.id }).then(({ data, error: e }) => {
           if (e) return [] as PollResultRow[];
-          return ((data ?? []) as PollResultRow[]).map((r) => ({
-            ...r,
+          return ((data ?? []) as PollResultRpcRow[]).map((r) => ({
+            option_id: r.option_id,
+            label: r.option_label,
+            position: r.option_pos,
             vote_count: Number(r.vote_count),
           }));
         }),
