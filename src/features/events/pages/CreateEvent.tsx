@@ -85,9 +85,18 @@ const CreateEvent = () => {
 
   const onSubmit = async () => {
     if (!user || !wasal) return;
+    const startsAtMs = new Date(`${date}T${time}:00`).getTime();
+    if (startsAtMs < Date.now()) {
+      toast({
+        title: "Invalid date or time",
+        description: "Events cannot be scheduled in the past.",
+        variant: "destructive",
+      });
+      return;
+    }
     setSubmitting(true);
     try {
-      const startsAt = new Date(`${date}T${time}:00`).toISOString();
+      const startsAt = new Date(startsAtMs).toISOString();
       await eventsService.create({
         wasal_id: wasal.id,
         created_by: user.id,
