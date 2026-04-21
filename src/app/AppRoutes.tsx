@@ -46,12 +46,19 @@ import PrayerNotificationsPage from "@/features/mosque/pages/PrayerNotifications
 import MosqueAdminSettings from "@/features/mosque/pages/MosqueAdminSettings";
 
 import RequireAuth from "@/features/auth/RequireAuth";
+import RequireWasalRole from "@/features/auth/RequireWasalRole";
 
 /**
  * All routes in one table. Routes that require a logged-in user are
- * wrapped in <RequireAuth>. Public routes (welcome + onboarding) are not.
+ * wrapped in <RequireAuth>. Routes restricted to admins / main admin
+ * are additionally wrapped in <RequireWasalRole> for a consistent UI
+ * gate on top of the server-side RLS / RPC checks.
  */
 const guarded = (el: JSX.Element) => <RequireAuth>{el}</RequireAuth>;
+const adminOnly = (el: JSX.Element, title: string) =>
+  guarded(<RequireWasalRole level="admin" title={title}>{el}</RequireWasalRole>);
+const mainAdminOnly = (el: JSX.Element, title: string) =>
+  guarded(<RequireWasalRole level="main_admin" title={title}>{el}</RequireWasalRole>);
 
 const AppRoutes = () => (
   <Routes>
