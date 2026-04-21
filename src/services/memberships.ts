@@ -152,11 +152,33 @@ export const membershipsService = {
     decision: Extract<MembershipStatus, "approved" | "declined">,
     reviewerId: string,
   ): Promise<void> {
+    // Look up the wasal_id + applicant first so we can write a proper audit
+    // entry. We do this in a single round trip and ignore failure of the
+    // audit write — the decision itself is the source of truth.
+    const { data: req, error: reqErr } = await supabase
+      .from("wasal_join_requests")
+      .select("wasal_id, user_id")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (reqErr) throw reqErr;
+
     const { error } = await supabase
       .from("wasal_join_requests")
       .update({ status: decision, reviewed_by: reviewerId, reviewed_at: new Date().toISOString() })
       .eq("id", requestId);
     if (error) throw error;
+
+    if (req?.wasal_id) {
+      await supabase
+        .rpc("log_admin_action", {
+          _wasal_id: req.wasal_id,
+          _action: decision === "approved" ? "approve_join_request" : "decline_join_request",
+          _target_type: "join_request",
+          _target_id: requestId,
+          _details: { applicant_id: req.user_id },
+        })
+        .then(() => undefined, () => undefined);
+    }
   },
 
   /** Returns experts (admins + flagged experts) for a wasal via SECURITY DEFINER RPC. */
