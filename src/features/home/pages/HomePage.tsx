@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
-  HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon, HandHeart,
+  HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon, HandHeart, Image,
 } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES, toFeedPost } from "@/shared/constants/routes";
@@ -144,10 +144,11 @@ const HomePage = () => {
       <HomeHeader title={wasal?.name ?? "Loading…"} greetingName={profile?.display_name} />
 
       <div className="flex-1 overflow-y-auto scrollbar-hide pb-2">
-        <div className="mx-4 mt-4 grid grid-cols-4 gap-2">
+        <div className="mx-4 mt-4 grid grid-cols-5 gap-2">
           <QuickAction icon={MessageCircle} label="Chats" onClick={() => navigate(ROUTES.chat)} />
           <QuickAction icon={MapPin} label="Discover" onClick={() => navigate(ROUTES.geoDiscovery)} />
           <QuickAction icon={HandHeart} label="Services" onClick={() => navigate(ROUTES.services)} />
+          <QuickAction icon={Image} label="Media" onClick={() => navigate(ROUTES.media)} />
           {isAdmin
             ? <QuickAction icon={Shield} label="Admin" onClick={() => navigate(ROUTES.admin)} />
             : <QuickAction icon={Heart} label="Welfare" onClick={() => navigate(ROUTES.welfare)} />}
