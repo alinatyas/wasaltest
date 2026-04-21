@@ -348,6 +348,8 @@ export interface Database {
       polls: Table<Record<string, unknown>>;
       poll_options: Table<Record<string, unknown>>;
       poll_votes: Table<Record<string, unknown>>;
+      marketplace_listings: Table<Record<string, unknown>>;
+      marketplace_images: Table<Record<string, unknown>>;
     };
     Views: Record<string, never>;
     Functions: {
