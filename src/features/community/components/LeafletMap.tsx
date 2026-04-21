@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo } from "react";
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents, Circle } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -127,7 +127,7 @@ const LeafletMap = ({
         )}
 
         {markers.map((m) => (
-          <div key={m.id}>
+          <Fragment key={m.id}>
             {highlightMarkers && (
               <Circle
                 center={[m.lat, m.lng]}
@@ -153,7 +153,7 @@ const LeafletMap = ({
                 </div>
               </Popup>
             </Marker>
-          </div>
+          </Fragment>
         ))}
 
         {onPick && pickedPoint && (
