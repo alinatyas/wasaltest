@@ -140,6 +140,62 @@ export interface DirectMessage {
   created_at: string;
 }
 
+// ---------- Mosque religious services (migration 0013) ----------------
+
+export type MosqueScheduleCategory =
+  | "daily_prayer"
+  | "ramadan_special"
+  | "class"
+  | "event"
+  | "iftar";
+
+export type IftarResponse = "attending" | "interested" | "volunteering";
+
+export interface MosqueSettings {
+  wasal_id: string;
+  imam_user_id: string | null;
+  calc_method: string;
+  asr_method: string;
+  timezone: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MosqueScheduleEntry {
+  id: string;
+  wasal_id: string;
+  category: MosqueScheduleCategory;
+  title: string;
+  description: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  day_time: string | null;
+  weekday_mask: number | null;
+  location: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PrayerNotificationPrefs {
+  user_id: string;
+  wasal_id: string;
+  prayer_reminders_enabled: boolean;
+  fajr_enabled: boolean;
+  dhuhr_enabled: boolean;
+  asr_enabled: boolean;
+  maghrib_enabled: boolean;
+  isha_enabled: boolean;
+  updated_at: string;
+}
+
+export interface IftarSignup {
+  schedule_id: string;
+  user_id: string;
+  response: IftarResponse;
+  created_at: string;
+}
+
 // Generic table shape — uses Row for select, permissive Insert/Update for writes.
 type Table<Row> = {
   Row: Row;
