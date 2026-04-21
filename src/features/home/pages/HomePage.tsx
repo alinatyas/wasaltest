@@ -142,26 +142,6 @@ const HomePage = () => {
             })}
           </div>
         </div>
-          {posts.length === 0 && (
-            <p className="text-xs text-muted-foreground py-6 text-center">No posts yet. Stay tuned!</p>
-          )}
-          <div className="space-y-3">
-            {posts.map((p) => (
-              <article key={p.id} className="bg-card rounded-xl p-4 shadow-sm border border-border">
-                {p.pinned && (
-                  <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium">
-                    📌 Pinned
-                  </span>
-                )}
-                {p.title && <h4 className="text-sm font-semibold text-foreground mt-1">{p.title}</h4>}
-                <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line">{p.body}</p>
-                <p className="text-[10px] text-muted-foreground mt-2">
-                  {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
-                </p>
-              </article>
-            ))}
-          </div>
-        </div>
       </div>
 
       <BottomNav />
