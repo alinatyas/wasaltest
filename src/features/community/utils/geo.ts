@@ -30,4 +30,6 @@ export const formatDistance = (km: number): string => {
 
 /** Default map center used when the user has no saved location. */
 export const DEFAULT_CENTER: LatLng = { lat: 24.7136, lng: 46.6753 }; // Riyadh
-export const DEFAULT_RADIUS_KM = 10;
+export const DEFAULT_RADIUS_KM = 5;
+/** Visual highlight radius drawn around each Wasal marker (meters). */
+export const WASAL_HIGHLIGHT_RADIUS_M = 350;
