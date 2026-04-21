@@ -1,15 +1,51 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle, HelpCircle } from "lucide-react";
+import {
+  Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
+  HelpCircle, Calendar, Sparkles, Pin, MessageSquare,
+} from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
-import { ROUTES } from "@/shared/constants/routes";
+import { ROUTES, toFeedPost } from "@/shared/constants/routes";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useProfile } from "@/features/auth/hooks/useProfile";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { feedService, type FeedPostWithAuthor } from "@/services/feed";
 import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
-import type { WasalMembership } from "@/shared/types/database";
+import type { FeedPostType, WasalMembership } from "@/shared/types/database";
+
+const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
+  announcement: {
+    label: "Announcement",
+    icon: Megaphone,
+    classes: "bg-primary/15 text-primary",
+    cardClasses: "bg-primary/5 border-primary/30",
+  },
+  update: {
+    label: "Update",
+    icon: Calendar,
+    classes: "bg-secondary text-foreground",
+    cardClasses: "bg-card border-border",
+  },
+  welcome: {
+    label: "New member",
+    icon: Sparkles,
+    classes: "bg-accent/20 text-accent-foreground",
+    cardClasses: "bg-accent/5 border-accent/30",
+  },
+  question: {
+    label: "Question",
+    icon: HelpCircle,
+    classes: "bg-accent text-accent-foreground",
+    cardClasses: "bg-accent/5 border-accent/30",
+  },
+  system: {
+    label: "System",
+    icon: Sparkles,
+    classes: "bg-muted text-muted-foreground",
+    cardClasses: "bg-card border-border",
+  },
+};
 
 const HomePage = () => {
   const navigate = useNavigate();
