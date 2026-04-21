@@ -67,7 +67,11 @@ create policy audit_select_admin on public.admin_audit_log
   for select to authenticated
   using (public.is_wasal_admin(wasal_id, auth.uid()));
 
--- Internal helper used by every SECURITY DEFINER RPC below.
+-- Internal helper used by every SECURITY DEFINER RPC below, and also
+-- callable from the client when admins want to record a non-RPC action
+-- (e.g. approving a join_request done with a plain UPDATE). The function
+-- itself enforces that the caller is an admin of the target wasal so it
+-- cannot be abused to forge audit entries.
 create or replace function public.log_admin_action(
   _wasal_id    uuid,
   _action      admin_audit_action,
@@ -79,6 +83,12 @@ returns void
 language plpgsql security definer set search_path = public
 as $$
 begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+  if not public.is_wasal_admin(_wasal_id, auth.uid()) then
+    raise exception 'Only admins can log actions for this wasal';
+  end if;
   insert into public.admin_audit_log (wasal_id, actor_id, action, target_type, target_id, details)
   values (_wasal_id, auth.uid(), _action, _target_type, _target_id, _details);
 end $$;
