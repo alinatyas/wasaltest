@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, MapPin, Save } from "lucide-react";
+import { Eye, EyeOff, LogOut, MapPin, Save, Shield } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ const ProfilePage = () => {
   const [bio, setBio] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
   const [locVisible, setLocVisible] = useState(false);
+  const [nameVisible, setNameVisible] = useState(true);
+  const [avatarVisible, setAvatarVisible] = useState(true);
   const [approxLat, setApproxLat] = useState<number | null>(null);
   const [approxLng, setApproxLng] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -59,6 +61,8 @@ const ProfilePage = () => {
     setBio(profile.bio ?? "");
     setSkills(profile.skills);
     setLocVisible(profile.is_location_visible);
+    setNameVisible(profile.is_name_visible !== false);
+    setAvatarVisible(profile.is_avatar_visible !== false);
     setApproxLat(profile.approx_lat);
     setApproxLng(profile.approx_lng);
     setEditing(true);
