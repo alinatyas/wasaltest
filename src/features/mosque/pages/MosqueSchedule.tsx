@@ -94,7 +94,7 @@ const MosqueSchedule = () => {
           </button>
         ) : undefined}
       />
-      </AppHeader>{/* placeholder to keep diff minimal */}
+      
 
       <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4 space-y-2 scrollbar-hide">
         {loading && <p className="text-xs text-muted-foreground py-6 text-center">Loading…</p>}
