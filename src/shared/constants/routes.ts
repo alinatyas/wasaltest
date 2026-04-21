@@ -47,6 +47,9 @@ export const ROUTES = {
   adminAnnounce: "/admin/announce",
   adminUpdate: "/admin/update",
   adminPoll: "/admin/poll",
+  adminManageAdmins: "/admin/admins",
+  adminActivityLog: "/admin/activity",
+  pollsList: "/polls",
 
   // Mosque-only religious services
   mosqueSchedule: "/mosque/schedule",

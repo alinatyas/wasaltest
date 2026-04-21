@@ -35,6 +35,9 @@ import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
 import AdminUpdate from "@/features/admin/pages/AdminUpdate";
 import AdminPoll from "@/features/admin/pages/AdminPoll";
 import ModerationAlertsPage from "@/features/admin/pages/ModerationAlertsPage";
+import ManageAdminsPage from "@/features/admin/pages/ManageAdminsPage";
+import ActivityLogPage from "@/features/admin/pages/ActivityLogPage";
+import PollsListPage from "@/features/polls/pages/PollsListPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
 
 import MosqueSchedule from "@/features/mosque/pages/MosqueSchedule";
@@ -95,6 +98,9 @@ const AppRoutes = () => (
     <Route path={ROUTES.adminUpdate} element={guarded(<AdminUpdate />)} />
     <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
     <Route path={ROUTES.moderationAlerts} element={guarded(<ModerationAlertsPage />)} />
+    <Route path={ROUTES.adminManageAdmins} element={guarded(<ManageAdminsPage />)} />
+    <Route path={ROUTES.adminActivityLog} element={guarded(<ActivityLogPage />)} />
+    <Route path={ROUTES.pollsList} element={guarded(<PollsListPage />)} />
 
     {/* Mosque-only religious services */}
     <Route path={ROUTES.mosqueSchedule} element={guarded(<MosqueSchedule />)} />

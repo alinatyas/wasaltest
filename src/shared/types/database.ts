@@ -336,6 +336,10 @@ export interface Database {
       group_messages: Table<Record<string, unknown>>;
       message_reports: Table<Record<string, unknown>>;
       moderation_alerts: Table<Record<string, unknown>>;
+      admin_audit_log: Table<Record<string, unknown>>;
+      polls: Table<Record<string, unknown>>;
+      poll_options: Table<Record<string, unknown>>;
+      poll_votes: Table<Record<string, unknown>>;
     };
     Views: Record<string, never>;
     Functions: {
