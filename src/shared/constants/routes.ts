@@ -48,6 +48,7 @@ export const ROUTES = {
   mosqueSchedule: "/mosque/schedule",
   mosqueScheduleNew: "/mosque/schedule/new",
   mosqueNotifications: "/mosque/notifications",
+  mosqueAdminSettings: "/mosque/admin",
 } as const;
 
 /** Helpers for dynamic params */

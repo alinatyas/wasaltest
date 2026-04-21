@@ -36,6 +36,7 @@ import ProfilePage from "@/features/profile/pages/ProfilePage";
 import MosqueSchedule from "@/features/mosque/pages/MosqueSchedule";
 import NewScheduleEntry from "@/features/mosque/pages/NewScheduleEntry";
 import PrayerNotificationsPage from "@/features/mosque/pages/PrayerNotificationsPage";
+import MosqueAdminSettings from "@/features/mosque/pages/MosqueAdminSettings";
 
 import RequireAuth from "@/features/auth/RequireAuth";
 
@@ -91,6 +92,7 @@ const AppRoutes = () => (
     <Route path={ROUTES.mosqueSchedule} element={guarded(<MosqueSchedule />)} />
     <Route path={ROUTES.mosqueScheduleNew} element={guarded(<NewScheduleEntry />)} />
     <Route path={ROUTES.mosqueNotifications} element={guarded(<PrayerNotificationsPage />)} />
+    <Route path={ROUTES.mosqueAdminSettings} element={guarded(<MosqueAdminSettings />)} />
 
     <Route path="*" element={<NotFound />} />
   </Routes>
