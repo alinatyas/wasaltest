@@ -15,10 +15,8 @@ import { toast } from "@/hooks/use-toast";
 const EVENT_TYPES: { value: EventType; label: string; emoji: string }[] = [
   { value: "wedding", label: "Wedding", emoji: "💍" },
   { value: "birth", label: "Baby", emoji: "👶" },
-  { value: "aqiqa", label: "Aqiqa", emoji: "🐑" },
   { value: "graduation", label: "Graduation", emoji: "🎓" },
   { value: "condolences", label: "Condolence", emoji: "🕊️" },
-  { value: "religious", label: "Religious", emoji: "🌙" },
   { value: "gathering", label: "Gathering", emoji: "🎉" },
   { value: "other", label: "Other", emoji: "🎀" },
 ];
