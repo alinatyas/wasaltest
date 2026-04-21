@@ -62,6 +62,18 @@ export const membershipsService = {
   },
 
   async submitJoinRequest(wasalId: string, userId: string, message?: string): Promise<WasalJoinRequest> {
+    // Guard: prevent re-submitting after a decline (G3 — decline spam prevention).
+    // RLS only lets the user see their own request, so this client-side check is safe.
+    const existing = await this.myJoinRequest(wasalId, userId);
+    if (existing?.status === "declined") {
+      throw new Error("Your previous request was declined. Please contact an admin.");
+    }
+    if (existing?.status === "pending") {
+      return existing;
+    }
+    if (existing?.status === "approved") {
+      return existing;
+    }
     const { data, error } = await supabase
       .from("wasal_join_requests")
       .upsert(
@@ -72,6 +84,17 @@ export const membershipsService = {
       .single();
     if (error) throw error;
     return data;
+  },
+
+  /** Approved-member count for a Wasal. Uses head+count for cheapness. */
+  async getApprovedMemberCount(wasalId: string): Promise<number> {
+    const { count, error } = await supabase
+      .from("wasal_memberships")
+      .select("id", { count: "exact", head: true })
+      .eq("wasal_id", wasalId)
+      .eq("status", "approved");
+    if (error) throw error;
+    return count ?? 0;
   },
 
   async myJoinRequest(wasalId: string, userId: string): Promise<WasalJoinRequest | null> {
