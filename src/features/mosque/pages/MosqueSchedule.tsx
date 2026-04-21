@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Calendar, BookOpen, Moon, UtensilsCrossed, Sparkles, Plus, Trash2 } from "lucide-react";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
@@ -22,13 +22,6 @@ const CATEGORY_META: Record<MosqueScheduleCategory, {
   iftar:           { label: "Iftar",          icon: UtensilsCrossed,  classes: "bg-accent/15 text-accent" },
 };
 
-const TABS: Array<{ key: "all" | MosqueScheduleCategory; label: string }> = [
-  { key: "all",             label: "All" },
-  { key: "class",           label: "Classes" },
-  { key: "event",           label: "Events" },
-  { key: "ramadan_special", label: "Ramadan" },
-  { key: "iftar",           label: "Iftar" },
-];
 
 const MosqueSchedule = () => {
   const navigate = useNavigate();
@@ -36,7 +29,7 @@ const MosqueSchedule = () => {
   const { wasal, loading: wasalLoading } = useActiveWasal();
   const [entries, setEntries] = useState<MosqueScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"all" | MosqueScheduleCategory>("all");
+  
   const [membership, setMembership] = useState<WasalMembership | null>(null);
 
   // Mosque-only gate: redirect away if active wasal is not a mosque.
@@ -67,10 +60,6 @@ const MosqueSchedule = () => {
     return () => { cancelled = true; };
   }, [wasal, user]);
 
-  const filtered = useMemo(
-    () => (tab === "all" ? entries : entries.filter((e) => e.category === tab)),
-    [tab, entries],
-  );
 
   const isAdmin = membership?.role === "main_admin" || membership?.role === "deputy_admin";
 
