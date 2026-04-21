@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Megaphone, Users, UserPlus, Check, X } from "lucide-react";
+import { Megaphone, Users, UserPlus, Check, X, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
@@ -63,6 +63,9 @@ const AdminPage = () => {
         <div className="space-y-2">
           <Button onClick={() => navigate(ROUTES.adminAnnounce)} className="w-full py-5 rounded-xl gap-2">
             <Megaphone size={16} /> Post Announcement
+          </Button>
+          <Button onClick={() => navigate(ROUTES.adminUpdate)} variant="outline" className="w-full py-5 rounded-xl gap-2">
+            <Calendar size={16} /> Post Gathering-Point Update
           </Button>
           <Button onClick={() => navigate(ROUTES.members)} variant="outline" className="w-full py-5 rounded-xl gap-2">
             <Users size={16} /> View Members
