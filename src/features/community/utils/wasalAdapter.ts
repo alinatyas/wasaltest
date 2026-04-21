@@ -1,5 +1,7 @@
 import type { Wasal as DbWasal } from "@/shared/types/database";
 import type { Wasal as CardWasal } from "@/shared/types";
+import type { WasalWithCount } from "@/services/wasals";
+import { DEFAULT_CENTER } from "./geo";
 
 const TYPE_LABELS: Record<DbWasal["gathering_point_type"], CardWasal["type"]> = {
   mosque: "Mosque",
@@ -9,15 +11,15 @@ const TYPE_LABELS: Record<DbWasal["gathering_point_type"], CardWasal["type"]> = 
 };
 
 /**
- * Adapts the DB row shape into the legacy "card" shape used by InteractiveMap
- * and WasalListItem. Lets us keep existing UI components without rewriting them.
+ * Adapts the DB row shape into the legacy "card" shape used by list components.
+ * Accepts either a plain Wasal or a WasalWithCount (member_count surfaced if present).
  */
-export const wasalToCard = (w: DbWasal): CardWasal => ({
+export const wasalToCard = (w: DbWasal | WasalWithCount): CardWasal => ({
   id: w.id,
   name: w.name,
   type: TYPE_LABELS[w.gathering_point_type],
-  members: 0, // populated by member-count query when needed
+  members: (w as WasalWithCount).member_count ?? 0,
   zone: w.zone_label ?? "—",
-  lat: w.center_lat ?? 24.72,
-  lng: w.center_lng ?? 46.68,
+  lat: w.center_lat ?? DEFAULT_CENTER.lat,
+  lng: w.center_lng ?? DEFAULT_CENTER.lng,
 });
