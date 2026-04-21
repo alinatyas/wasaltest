@@ -50,6 +50,8 @@ interface LeafletMapProps {
   onPick?: (point: LatLng) => void;
   /** Currently picked point (shown as a draggable marker when onPick is set). */
   pickedPoint?: LatLng | null;
+  /** When set with pickedPoint, draws a coverage circle around the picked point (meters). */
+  pickedRadiusM?: number;
   height?: number | string;
   className?: string;
 }
