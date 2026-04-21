@@ -23,7 +23,7 @@ const ProfilePage = () => {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { profile, refresh, loading } = useProfile();
-  const { coords } = useGeolocation();
+  const { position: coords } = useGeolocation();
 
   const [editing, setEditing] = useState(false);
   const [displayName, setDisplayName] = useState("");
