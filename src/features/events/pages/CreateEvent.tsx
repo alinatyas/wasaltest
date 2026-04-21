@@ -173,6 +173,7 @@ const CreateEvent = () => {
             <Input
               type="date"
               value={date}
+              min={todayStr}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl h-12"
             />
@@ -184,10 +185,16 @@ const CreateEvent = () => {
             <Input
               type="time"
               value={time}
+              min={minTime}
               onChange={(e) => setTime(e.target.value)}
               className="rounded-xl h-12"
             />
           </div>
+          {isPast && (
+            <p className="col-span-2 text-xs text-destructive -mt-1">
+              Events cannot be scheduled in the past.
+            </p>
+          )}
         </div>
 
         <div>
