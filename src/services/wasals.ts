@@ -13,6 +13,10 @@ export interface CreateWasalInput {
   center_lng?: number;
 }
 
+export interface WasalWithCount extends Wasal {
+  member_count: number;
+}
+
 export const wasalsService = {
   async list(search = ""): Promise<Wasal[]> {
     let query = supabase.from("wasals").select("*").order("created_at", { ascending: false });
@@ -22,6 +26,31 @@ export const wasalsService = {
     const { data, error } = await query;
     if (error) throw error;
     return data ?? [];
+  },
+
+  /**
+   * List wasals with their approved-member counts in a single round trip.
+   * Falls back to count=0 when the relation embed is unavailable.
+   */
+  async listWithCounts(search = ""): Promise<WasalWithCount[]> {
+    let query = supabase
+      .from("wasals")
+      .select("*, wasal_memberships(count)")
+      .order("created_at", { ascending: false });
+    if (search.trim()) {
+      query = query.ilike("name", `%${search.trim()}%`);
+    }
+    const { data, error } = await query;
+    if (error) {
+      // eslint-disable-next-line no-console
+      console.error("[wasalsService.listWithCounts]", error);
+      throw error;
+    }
+    type Row = Wasal & { wasal_memberships?: { count: number }[] };
+    return (data ?? []).map((row) => {
+      const r = row as Row;
+      return { ...r, member_count: r.wasal_memberships?.[0]?.count ?? 0 } as WasalWithCount;
+    });
   },
 
   async getById(id: string): Promise<Wasal | null> {

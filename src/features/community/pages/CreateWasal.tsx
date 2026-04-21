@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2 } from "lucide-react";
+import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppHeader } from "@/shared/components/layout";
@@ -8,6 +8,9 @@ import { ROUTES } from "@/shared/constants/routes";
 import { wasalsService } from "@/services/wasals";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useActiveWasal } from "../hooks/useActiveWasal";
+import { useGeolocation } from "../hooks/useGeolocation";
+import { DEFAULT_CENTER, type LatLng } from "../utils/geo";
+import LeafletMap from "../components/LeafletMap";
 import { toast } from "@/hooks/use-toast";
 import type { GatheringPointType, MembershipPolicy } from "@/shared/types/database";
 
@@ -30,6 +33,7 @@ const CreateWasal = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { setActive } = useActiveWasal();
+  const { position: userPos } = useGeolocation();
   const [step, setStep] = useState(0);
   const [createdName, setCreatedName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -40,6 +44,7 @@ const CreateWasal = () => {
   const [phone, setPhone] = useState("");
   const [zone, setZone] = useState("");
   const [address, setAddress] = useState("");
+  const [pickedPoint, setPickedPoint] = useState<LatLng | null>(null);
 
   const handleCreate = async () => {
     if (!user || !type || !policy || !name) return;
@@ -53,6 +58,8 @@ const CreateWasal = () => {
           admin_contact_phone: phone || undefined,
           zone_label: zone || undefined,
           address: address || undefined,
+          center_lat: pickedPoint?.lat,
+          center_lng: pickedPoint?.lng,
         },
         user.id,
       );
@@ -128,15 +135,32 @@ const CreateWasal = () => {
         {step === 2 && (
           <div className="animate-fade-in">
             <h2 className="text-lg font-bold mb-1">Contact & Location</h2>
-            <p className="text-sm text-muted-foreground mb-6">Help members find and reach you</p>
+            <p className="text-sm text-muted-foreground mb-4">Tap the map to drop a pin where your community is</p>
+
             <div className="space-y-4">
               <Input placeholder="Contact phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="rounded-xl h-12" />
               <Input placeholder="Zone / District" value={zone} onChange={(e) => setZone(e.target.value)} className="rounded-xl h-12" />
               <Input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} className="rounded-xl h-12" />
-              <p className="text-xs text-muted-foreground">
-                Map boundary will be added in a future release.
-              </p>
+
+              <div>
+                <label className="text-sm font-medium block mb-1.5">Location pin</label>
+                <LeafletMap
+                  center={pickedPoint ?? userPos ?? DEFAULT_CENTER}
+                  zoom={userPos ? 13 : 11}
+                  userPosition={userPos}
+                  onPick={setPickedPoint}
+                  pickedPoint={pickedPoint}
+                  height={220}
+                />
+                <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
+                  <MapPin size={11} />
+                  {pickedPoint
+                    ? `Pinned at ${pickedPoint.lat.toFixed(4)}, ${pickedPoint.lng.toFixed(4)}`
+                    : "No pin yet — tap the map (optional, but helps members find you)"}
+                </p>
+              </div>
             </div>
+
             <Button onClick={handleCreate} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={submitting}>
               {submitting ? "Creating…" : "Create Wasal"}
             </Button>
