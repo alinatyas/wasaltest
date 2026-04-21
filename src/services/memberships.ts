@@ -37,7 +37,39 @@ export const membershipsService = {
     return data ?? null;
   },
 
-  async listApprovedMembers(wasalId: string): Promise<MemberWithProfile[]> {
+  /**
+   * Return the approved member list for a Wasal, joined to profile data
+   * for the discovery directory.
+   *
+   * Scoping (defence in depth):
+   *   - Caller must pass `viewerId`; we verify they are an APPROVED member
+   *     of the same Wasal before issuing the discovery query. This stops
+   *     accidental cross-Wasal lookups even if RLS is misconfigured.
+   *   - The query itself filters status='approved', so pending/declined/
+   *     removed users never appear.
+   *   - RLS (`profiles_select_co_members` + `memberships_select`) provides
+   *     the authoritative server-side enforcement.
+   *
+   * Underlying SQL (PostgREST):
+   *   select wm.*, p.id, p.display_name, p.avatar_url, p.skills,
+   *          p.account_type, p.bio, p.street_label, p.zone_label,
+   *          p.is_location_visible
+   *   from wasal_memberships wm
+   *   join profiles p on p.id = wm.user_id   -- via wasal_memberships_user_id_fkey
+   *   where wm.wasal_id = :wasalId
+   *     and wm.status = 'approved'
+   *   order by wm.joined_at desc;
+   */
+  async listApprovedMembers(wasalId: string, viewerId: string): Promise<MemberWithProfile[]> {
+    // 1) Verify viewer is themselves an approved member of this Wasal.
+    const mine = await this.getMyMembership(wasalId, viewerId);
+    if (!mine || mine.status !== "approved") {
+      // Not a member → no discovery access. Return empty rather than throw
+      // so the UI can render its empty state cleanly.
+      return [];
+    }
+
+    // 2) Fetch approved members of the same Wasal joined to their profiles.
     const { data, error } = await supabase
       .from("wasal_memberships")
       .select(
