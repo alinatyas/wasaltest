@@ -10,44 +10,82 @@ export interface FeedCommentWithAuthor extends FeedComment {
   author: Pick<Profile, "id" | "display_name" | "avatar_url"> | null;
 }
 
+type AuthorLite = Pick<Profile, "id" | "display_name" | "avatar_url">;
+
+/**
+ * Fetch profiles for the given user ids in a single query.
+ * Returns a Map keyed by user id. Missing profiles map to null on the caller.
+ */
+async function fetchAuthors(ids: string[]): Promise<Map<string, AuthorLite>> {
+  const map = new Map<string, AuthorLite>();
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return map;
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id,display_name,avatar_url")
+    .in("id", unique);
+  if (error) throw error;
+  for (const p of data ?? []) map.set(p.id, p as AuthorLite);
+  return map;
+}
+
 export const feedService = {
   /**
    * Returns posts for a Wasal, sorted: pinned first, then newest. Includes
    * a comment_count per post (best-effort; falls back to 0 if the count
    * query fails — never blocks the feed).
+   *
+   * NOTE: We deliberately do NOT use a PostgREST embed (`author:profiles!fk`)
+   * because the FK from feed_posts.author_id to public.profiles may be missing
+   * in some environments, which causes the entire feed to 400. We fetch
+   * authors in a second query and stitch them client-side.
    */
   async list(wasalId: string): Promise<FeedPostWithAuthor[]> {
     const { data, error } = await supabase
       .from("feed_posts")
-      .select("*, author:profiles!feed_posts_author_id_fkey(id,display_name,avatar_url)")
+      .select("*")
       .eq("wasal_id", wasalId)
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false });
     if (error) throw error;
-    const posts = (data ?? []) as unknown as FeedPostWithAuthor[];
-    if (posts.length === 0) return posts;
+    const rows = (data ?? []) as FeedPost[];
+    if (rows.length === 0) return [];
 
-    // Fetch comment counts in a single query.
-    const ids = posts.map((p) => p.id);
-    const { data: counts } = await supabase
-      .from("feed_comments")
-      .select("post_id")
-      .in("post_id", ids);
+    const authors = await fetchAuthors(rows.map((r) => r.author_id).filter(Boolean) as string[]);
+
+    // Best-effort comment counts in a single query.
+    const ids = rows.map((p) => p.id);
     const countByPost = new Map<string, number>();
-    for (const row of counts ?? []) {
-      countByPost.set(row.post_id, (countByPost.get(row.post_id) ?? 0) + 1);
+    try {
+      const { data: counts } = await supabase
+        .from("feed_comments")
+        .select("post_id")
+        .in("post_id", ids);
+      for (const row of counts ?? []) {
+        countByPost.set(row.post_id, (countByPost.get(row.post_id) ?? 0) + 1);
+      }
+    } catch {
+      // ignore — comment counts are non-critical
     }
-    return posts.map((p) => ({ ...p, comment_count: countByPost.get(p.id) ?? 0 }));
+
+    return rows.map((p) => ({
+      ...p,
+      author: (p.author_id && authors.get(p.author_id)) || null,
+      comment_count: countByPost.get(p.id) ?? 0,
+    }));
   },
 
   async getPost(postId: string): Promise<FeedPostWithAuthor | null> {
     const { data, error } = await supabase
       .from("feed_posts")
-      .select("*, author:profiles!feed_posts_author_id_fkey(id,display_name,avatar_url)")
+      .select("*")
       .eq("id", postId)
       .maybeSingle();
     if (error) throw error;
-    return (data ?? null) as unknown as FeedPostWithAuthor | null;
+    if (!data) return null;
+    const post = data as FeedPost;
+    const authors = post.author_id ? await fetchAuthors([post.author_id]) : new Map();
+    return { ...post, author: (post.author_id && authors.get(post.author_id)) || null };
   },
 
   async createAnnouncement(input: {
@@ -140,11 +178,17 @@ export const feedService = {
   async listComments(postId: string): Promise<FeedCommentWithAuthor[]> {
     const { data, error } = await supabase
       .from("feed_comments")
-      .select("*, author:profiles!feed_comments_author_id_fkey(id,display_name,avatar_url)")
+      .select("*")
       .eq("post_id", postId)
       .order("created_at", { ascending: true });
     if (error) throw error;
-    return (data ?? []) as unknown as FeedCommentWithAuthor[];
+    const rows = (data ?? []) as FeedComment[];
+    if (rows.length === 0) return [];
+    const authors = await fetchAuthors(rows.map((r) => r.author_id).filter(Boolean) as string[]);
+    return rows.map((c) => ({
+      ...c,
+      author: (c.author_id && authors.get(c.author_id)) || null,
+    }));
   },
 
   async addComment(input: {
