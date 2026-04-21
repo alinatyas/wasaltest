@@ -51,27 +51,40 @@ const HomePage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { profile } = useProfile();
-  const { wasal, loading: wasalLoading } = useActiveWasal();
+  const { wasal, loading: wasalLoading, setActive } = useActiveWasal();
   const [posts, setPosts] = useState<FeedPostWithAuthor[]>([]);
   const [membership, setMembership] = useState<WasalMembership | null>(null);
+  const [membershipChecked, setMembershipChecked] = useState(false);
 
   // Load membership + posts
   useEffect(() => {
     if (!wasal || !user) return;
     let cancelled = false;
+    setMembershipChecked(false);
     Promise.all([
       membershipsService.getMyMembership(wasal.id, user.id),
       feedService.list(wasal.id),
-    ]).then(([m, p]) => {
-      if (cancelled) return;
-      setMembership(m);
-      setPosts(p);
-    });
+    ])
+      .then(([m, p]) => {
+        if (cancelled) return;
+        setMembership(m);
+        setPosts(p);
+      })
+      .finally(() => { if (!cancelled) setMembershipChecked(true); });
     return () => { cancelled = true; };
   }, [wasal, user]);
 
+  // G1 — Access guard: if user isn't an approved member of the active Wasal,
+  // clear it and route them back to discovery.
+  useEffect(() => {
+    if (!membershipChecked || !wasal) return;
+    if (!membership || membership.status !== "approved") {
+      setActive(null);
+      navigate(ROUTES.findWasal, { replace: true });
+    }
+  }, [membershipChecked, membership, wasal, setActive, navigate]);
+
   // Realtime: refresh on any change to feed_posts in this Wasal.
-  // (Covers inserts, pin/unpin updates, and deletes.)
   useEffect(() => {
     if (!wasal) return;
     const channel = supabase
@@ -107,6 +120,15 @@ const HomePage = () => {
           </button>
         </div>
         <BottomNav />
+      </div>
+    );
+  }
+
+  // While we verify membership, render a minimal loader instead of Home chrome.
+  if (wasal && (!membershipChecked || !membership || membership.status !== "approved")) {
+    return (
+      <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
+        Loading…
       </div>
     );
   }
