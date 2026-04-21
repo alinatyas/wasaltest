@@ -84,7 +84,41 @@ const HomePage = () => {
     }
   }, [membershipChecked, membership, wasal, setActive, navigate]);
 
-...
+  // Realtime: refresh on any change to feed_posts in this Wasal.
+  useEffect(() => {
+    if (!wasal) return;
+    const channel = supabase
+      .channel(`feed:${wasal.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "feed_posts", filter: `wasal_id=eq.${wasal.id}` },
+        () => { void feedService.list(wasal.id).then(setPosts); },
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [wasal]);
+
+  // No wasal yet → guide them
+  if (!wasalLoading && !wasal) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
+          <MapPin size={40} className="text-primary mb-3" />
+          <h2 className="text-lg font-bold">No community yet</h2>
+          <p className="text-sm text-muted-foreground mt-1 mb-6">Join an existing Wasal or create one.</p>
+          <button
+            onClick={() => navigate(ROUTES.findWasal)}
+            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold mb-2"
+          >
+            Find a Wasal
+          </button>
+          <button
+            onClick={() => navigate(ROUTES.createWasal)}
+            className="w-full py-3 rounded-xl border border-border font-semibold"
+          >
+            Create New Wasal
+          </button>
+        </div>
         <BottomNav />
       </div>
     );
