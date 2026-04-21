@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Send } from "lucide-react";
+import { Lock, Send } from "lucide-react";
 import { AppHeader } from "@/shared/components/layout";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { messagesService } from "@/services/messages";
@@ -48,6 +48,12 @@ const ChatThread = () => {
   return (
     <div className="flex flex-col h-full bg-background">
       <AppHeader title="Direct Message" showBack />
+      <div className="px-4 py-2 bg-primary/5 border-b border-border flex items-center gap-1.5">
+        <Lock size={11} className="text-primary flex-shrink-0" />
+        <p className="text-[11px] text-muted-foreground leading-tight">
+          Private — only you and the other person can read this conversation.
+        </p>
+      </div>
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2 scrollbar-hide">
         {messages.map((m) => {
           const mine = m.sender_id === user?.id;
