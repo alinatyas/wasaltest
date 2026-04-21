@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { HelpCircle, MessageCircle } from "lucide-react";
+import { HelpCircle, Lock, MessageCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -130,6 +130,20 @@ const AskQuestion = () => {
           </div>
         ) : (
           <div className="space-y-3">
+            <div className="bg-primary/5 border border-primary/20 rounded-xl p-3 space-y-1.5">
+              <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <Lock size={12} className="text-primary" /> Private 1-to-1 conversation
+              </p>
+              <p className="text-[11px] text-muted-foreground leading-snug">
+                This is a direct message between you and the expert. Suitable for sensitive
+                topics — medical, religious, family. Only the two of you can see the
+                messages. Admins and other members <span className="font-medium">cannot</span> read this conversation,
+                and it is never shown in moderation tools or the community feed.
+              </p>
+              <p className="text-[10px] text-muted-foreground flex items-center gap-1 pt-0.5">
+                <ShieldCheck size={10} /> Privacy is enforced by row-level security on the messages table.
+              </p>
+            </div>
             <p className="text-xs text-muted-foreground">
               Send a private question directly to a community leader or expert.
             </p>
