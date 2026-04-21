@@ -96,24 +96,24 @@ const AppRoutes = () => (
     <Route path={ROUTES.services} element={guarded(<ServicesPage />)} />
     <Route path={ROUTES.createService} element={guarded(<CreateService />)} />
     <Route path={ROUTES.media} element={guarded(<MediaPage />)} />
-    <Route path={ROUTES.mediaModerate} element={guarded(<MediaModeration />)} />
+    <Route path={ROUTES.mediaModerate} element={adminOnly(<MediaModeration />, "Moderate Media")} />
     <Route path={ROUTES.welfare} element={guarded(<WelfarePage />)} />
 
     {/* Admin */}
-    <Route path={ROUTES.admin} element={guarded(<AdminPage />)} />
-    <Route path={ROUTES.adminAnnounce} element={guarded(<AdminAnnounce />)} />
-    <Route path={ROUTES.adminUpdate} element={guarded(<AdminUpdate />)} />
-    <Route path={ROUTES.adminPoll} element={guarded(<AdminPoll />)} />
-    <Route path={ROUTES.moderationAlerts} element={guarded(<ModerationAlertsPage />)} />
-    <Route path={ROUTES.adminManageAdmins} element={guarded(<ManageAdminsPage />)} />
-    <Route path={ROUTES.adminActivityLog} element={guarded(<ActivityLogPage />)} />
+    <Route path={ROUTES.admin} element={adminOnly(<AdminPage />, "Admin Panel")} />
+    <Route path={ROUTES.adminAnnounce} element={adminOnly(<AdminAnnounce />, "New Announcement")} />
+    <Route path={ROUTES.adminUpdate} element={adminOnly(<AdminUpdate />, "Post Update")} />
+    <Route path={ROUTES.adminPoll} element={adminOnly(<AdminPoll />, "Create Poll")} />
+    <Route path={ROUTES.moderationAlerts} element={adminOnly(<ModerationAlertsPage />, "Moderation Alerts")} />
+    <Route path={ROUTES.adminManageAdmins} element={mainAdminOnly(<ManageAdminsPage />, "Manage Admins")} />
+    <Route path={ROUTES.adminActivityLog} element={adminOnly(<ActivityLogPage />, "Activity Log")} />
     <Route path={ROUTES.pollsList} element={guarded(<PollsListPage />)} />
 
     {/* Mosque-only religious services */}
     <Route path={ROUTES.mosqueSchedule} element={guarded(<MosqueSchedule />)} />
-    <Route path={ROUTES.mosqueScheduleNew} element={guarded(<NewScheduleEntry />)} />
+    <Route path={ROUTES.mosqueScheduleNew} element={adminOnly(<NewScheduleEntry />, "New Schedule Entry")} />
     <Route path={ROUTES.mosqueNotifications} element={guarded(<PrayerNotificationsPage />)} />
-    <Route path={ROUTES.mosqueAdminSettings} element={guarded(<MosqueAdminSettings />)} />
+    <Route path={ROUTES.mosqueAdminSettings} element={adminOnly(<MosqueAdminSettings />, "Mosque Settings")} />
 
     <Route path="*" element={<NotFound />} />
   </Routes>
