@@ -24,6 +24,8 @@ export interface MemberWithProfile extends WasalMembership {
     | "street_label"
     | "zone_label"
     | "is_location_visible"
+    | "is_name_visible"
+    | "is_avatar_visible"
   > | null;
 }
 
