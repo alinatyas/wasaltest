@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { MapPin, MessageCircle } from "lucide-react";
+import { EyeOff, MapPin, MessageCircle, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { profilesService } from "@/services/profiles";
@@ -8,11 +8,9 @@ import { messagesService } from "@/services/messages";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { toChatThread } from "@/shared/constants/routes";
+import { resolveVisibleIdentity } from "@/features/members/utils/visibility";
 import { toast } from "@/hooks/use-toast";
 import type { Profile } from "@/shared/types/database";
-
-const initials = (name?: string | null) =>
-  (name ?? "?").split(" ").map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 
 const MemberProfile = () => {
   const { id } = useParams<{ id: string }>();
