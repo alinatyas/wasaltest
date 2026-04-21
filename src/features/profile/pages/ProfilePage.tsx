@@ -167,6 +167,29 @@ const ProfilePage = () => {
                 <MapPin size={18} className="text-muted-foreground" />
               </div>
             </div>
+            <div className="bg-card rounded-xl p-4 border border-border">
+              <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
+                <Shield size={12} /> Privacy
+              </p>
+              <div className="space-y-1.5 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Real name</span>
+                  <span className="font-medium flex items-center gap-1">
+                    {profile.is_name_visible !== false
+                      ? <><Eye size={12} /> Visible</>
+                      : <><EyeOff size={12} /> Hidden</>}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Profile photo</span>
+                  <span className="font-medium flex items-center gap-1">
+                    {profile.is_avatar_visible !== false
+                      ? <><Eye size={12} /> Visible</>
+                      : <><EyeOff size={12} /> Hidden</>}
+                  </span>
+                </div>
+              </div>
+            </div>
             <Button onClick={startEdit} variant="outline" className="w-full py-5 rounded-xl">Edit Profile</Button>
             <LeaveWasalSection />
             <Button onClick={handleSignOut} variant="ghost" className="w-full py-5 rounded-xl text-destructive">
