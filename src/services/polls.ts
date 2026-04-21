@@ -26,6 +26,13 @@ export interface PollResultRow {
   vote_count: number;
 }
 
+interface PollResultRpcRow {
+  option_id: string;
+  option_label: string;
+  option_pos: number;
+  vote_count: number | string;
+}
+
 export interface PollWithOptions extends Poll {
   options: PollOption[];
   results: PollResultRow[];
