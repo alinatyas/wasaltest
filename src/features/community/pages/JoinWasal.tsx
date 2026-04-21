@@ -97,9 +97,13 @@ const JoinWasal = () => {
       .subscribe();
     const onFocus = () => void refreshStatus();
     window.addEventListener("focus", onFocus);
+    // Polling safety net (5s): guarantees the pending screen resolves even
+    // if Supabase Realtime is disabled / publication is not configured.
+    const interval = window.setInterval(() => void refreshStatus(), 5000);
     return () => {
       void supabase.removeChannel(channel);
       window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, user]);
