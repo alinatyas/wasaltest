@@ -35,7 +35,7 @@ const FindWasal = () => {
 
   const center = userPos ?? DEFAULT_CENTER;
 
-  /** Filter by name + radius (when geolocation is available); always include unlocated wasals. */
+  /** Filter by name + radius. When geolocation is on, require coords + within radius. */
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const withDistance = wasals.map((w) => {
@@ -43,14 +43,16 @@ const FindWasal = () => {
       const dist = userPos && hasCoords
         ? distanceKm(userPos, { lat: w.center_lat as number, lng: w.center_lng as number })
         : null;
-      return { wasal: w, dist };
+      return { wasal: w, dist, hasCoords };
     });
     return withDistance
-      .filter(({ wasal, dist }) => {
+      .filter(({ wasal, dist, hasCoords }) => {
         if (q && !wasal.name.toLowerCase().includes(q) && !(wasal.zone_label ?? "").toLowerCase().includes(q)) {
           return false;
         }
-        if (userPos && dist != null && dist > DEFAULT_RADIUS_KM) return false;
+        if (userPos) {
+          if (!hasCoords || dist == null || dist > DEFAULT_RADIUS_KM) return false;
+        }
         return true;
       })
       .sort((a, b) => (a.dist ?? Infinity) - (b.dist ?? Infinity));
@@ -75,10 +77,11 @@ const FindWasal = () => {
       <div className="px-4 pt-3">
         <LeafletMap
           center={center}
-          zoom={userPos ? 12 : 11}
+          zoom={userPos ? 13 : 11}
           markers={markers}
           userPosition={userPos}
           radiusKm={userPos ? DEFAULT_RADIUS_KM : undefined}
+          highlightMarkers
           height={220}
         />
         {denied && (
@@ -104,8 +107,10 @@ const FindWasal = () => {
           <div className="text-center py-8">
             <p className="text-sm text-muted-foreground mb-3">
               {wasals.length === 0
-                ? "No communities yet. Be the first to create one!"
-                : "No communities match your search nearby."}
+                ? "No Wasals yet. Be the first to create one!"
+                : userPos
+                  ? `No Wasals within ${DEFAULT_RADIUS_KM} km of your location.`
+                  : "No Wasals match your search."}
             </p>
           </div>
         )}

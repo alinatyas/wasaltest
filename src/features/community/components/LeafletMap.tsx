@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { Fragment, useEffect, useMemo } from "react";
 import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents, Circle } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -42,6 +42,10 @@ interface LeafletMapProps {
   userPosition?: LatLng | null;
   /** Optional radius around userPosition, in kilometers. */
   radiusKm?: number;
+  /** When true, draws a small highlight circle around each marker. */
+  highlightMarkers?: boolean;
+  /** Highlight circle radius in meters (default 350). */
+  highlightRadiusM?: number;
   /** When provided, clicking the map invokes this with the picked coords. */
   onPick?: (point: LatLng) => void;
   /** Currently picked point (shown as a draggable marker when onPick is set). */
@@ -84,6 +88,8 @@ const LeafletMap = ({
   markers = [],
   userPosition = null,
   radiusKm,
+  highlightMarkers = false,
+  highlightRadiusM = 350,
   onPick,
   pickedPoint = null,
   height = 300,
@@ -121,19 +127,33 @@ const LeafletMap = ({
         )}
 
         {markers.map((m) => (
-          <Marker key={m.id} position={[m.lat, m.lng]}>
-            <Popup>
-              <div className="text-xs">
-                <p className="font-semibold text-sm mb-0.5">{m.title}</p>
-                {m.subtitle && <p className="text-muted-foreground mb-2">{m.subtitle}</p>}
-                {m.ctaLabel && m.onCta && (
-                  <Button size="sm" className="h-7 text-[11px] rounded-md w-full" onClick={m.onCta}>
-                    {m.ctaLabel}
-                  </Button>
-                )}
-              </div>
-            </Popup>
-          </Marker>
+          <Fragment key={m.id}>
+            {highlightMarkers && (
+              <Circle
+                center={[m.lat, m.lng]}
+                radius={highlightRadiusM}
+                pathOptions={{
+                  color: "hsl(var(--primary))",
+                  weight: 2,
+                  fillColor: "hsl(var(--primary))",
+                  fillOpacity: 0.15,
+                }}
+              />
+            )}
+            <Marker position={[m.lat, m.lng]}>
+              <Popup>
+                <div className="text-xs">
+                  <p className="font-semibold text-sm mb-0.5">{m.title}</p>
+                  {m.subtitle && <p className="text-muted-foreground mb-2">{m.subtitle}</p>}
+                  {m.ctaLabel && m.onCta && (
+                    <Button size="sm" className="h-7 text-[11px] rounded-md w-full" onClick={m.onCta}>
+                      {m.ctaLabel}
+                    </Button>
+                  )}
+                </div>
+              </Popup>
+            </Marker>
+          </Fragment>
         ))}
 
         {onPick && pickedPoint && (
