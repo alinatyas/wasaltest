@@ -26,6 +26,8 @@ export interface MapMarker {
   lng: number;
   title: string;
   subtitle?: string;
+  /** Per-marker coverage radius (meters). Falls back to highlightRadiusM. */
+  radiusM?: number;
   /** Optional CTA shown in the popup. */
   ctaLabel?: string;
   onCta?: () => void;
@@ -50,6 +52,8 @@ interface LeafletMapProps {
   onPick?: (point: LatLng) => void;
   /** Currently picked point (shown as a draggable marker when onPick is set). */
   pickedPoint?: LatLng | null;
+  /** When set with pickedPoint, draws a coverage circle around the picked point (meters). */
+  pickedRadiusM?: number;
   height?: number | string;
   className?: string;
 }
@@ -92,6 +96,7 @@ const LeafletMap = ({
   highlightRadiusM = 350,
   onPick,
   pickedPoint = null,
+  pickedRadiusM,
   height = 300,
   className,
 }: LeafletMapProps) => {
@@ -131,7 +136,7 @@ const LeafletMap = ({
             {highlightMarkers && (
               <Circle
                 center={[m.lat, m.lng]}
-                radius={highlightRadiusM}
+                radius={m.radiusM ?? highlightRadiusM}
                 pathOptions={{
                   color: "hsl(var(--primary))",
                   weight: 2,
@@ -157,9 +162,23 @@ const LeafletMap = ({
         ))}
 
         {onPick && pickedPoint && (
-          <Marker position={[pickedPoint.lat, pickedPoint.lng]}>
-            <Popup>Selected location</Popup>
-          </Marker>
+          <>
+            {pickedRadiusM != null && (
+              <Circle
+                center={[pickedPoint.lat, pickedPoint.lng]}
+                radius={pickedRadiusM}
+                pathOptions={{
+                  color: "hsl(var(--primary))",
+                  weight: 2,
+                  fillColor: "hsl(var(--primary))",
+                  fillOpacity: 0.18,
+                }}
+              />
+            )}
+            <Marker position={[pickedPoint.lat, pickedPoint.lng]}>
+              <Popup>Wasal center</Popup>
+            </Marker>
+          </>
         )}
       </MapContainer>
     </div>

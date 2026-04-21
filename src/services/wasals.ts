@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Wasal, GatheringPointType, MembershipPolicy } from "@/shared/types/database";
+import type { Wasal, GatheringPointType, MembershipPolicy, ZoneData } from "@/shared/types/database";
 
 export interface CreateWasalInput {
   name: string;
@@ -11,6 +11,8 @@ export interface CreateWasalInput {
   address?: string;
   center_lat?: number;
   center_lng?: number;
+  radius_meters?: number;
+  zone_data?: ZoneData;
 }
 
 export interface WasalWithCount extends Wasal {

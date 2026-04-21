@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Building2, Landmark, Users, Home as HomeIcon, CheckCircle2, MapPin, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
 import { wasalsService } from "@/services/wasals";
@@ -12,7 +13,7 @@ import { useGeolocation } from "../hooks/useGeolocation";
 import { DEFAULT_CENTER, type LatLng } from "../utils/geo";
 import LeafletMap from "../components/LeafletMap";
 import { toast } from "@/hooks/use-toast";
-import type { GatheringPointType, MembershipPolicy } from "@/shared/types/database";
+import type { GatheringPointType, MembershipPolicy, ZoneData } from "@/shared/types/database";
 
 const COMMUNITY_TYPES: { id: GatheringPointType; label: string; icon: typeof Landmark }[] = [
   { id: "mosque", label: "Mosque", icon: Landmark },
@@ -27,7 +28,12 @@ const MEMBERSHIP_OPTIONS: { id: MembershipPolicy; label: string }[] = [
   { id: "invite_only", label: "Invite Only — By invitation" },
 ];
 
-const TOTAL_STEPS = 3;
+/** Steps: 0 type · 1 name+policy · 2 contact · 3 draw zone */
+const TOTAL_STEPS = 4;
+
+const MIN_RADIUS_M = 100;
+const MAX_RADIUS_M = 2000;
+const DEFAULT_RADIUS_M = 400;
 
 const CreateWasal = () => {
   const navigate = useNavigate();
@@ -45,12 +51,11 @@ const CreateWasal = () => {
   const [zone, setZone] = useState("");
   const [address, setAddress] = useState("");
   const [pickedPoint, setPickedPoint] = useState<LatLng | null>(null);
+  const [radiusM, setRadiusM] = useState<number>(DEFAULT_RADIUS_M);
   const [reverseLoading, setReverseLoading] = useState(false);
-  // Tracks which fields the user manually edited so we don't overwrite their input.
   const editedRef = useRef<{ zone: boolean; address: boolean }>({ zone: false, address: false });
 
   // Reverse-geocode the dropped pin via Nominatim (OSM). Free, no API key.
-  // Only fills fields the user hasn't manually edited.
   useEffect(() => {
     if (!pickedPoint) return;
     const ctrl = new AbortController();
@@ -80,7 +85,7 @@ const CreateWasal = () => {
       } finally {
         setReverseLoading(false);
       }
-    }, 350); // debounce rapid pin moves
+    }, 350);
     return () => {
       ctrl.abort();
       clearTimeout(timer);
@@ -88,9 +93,14 @@ const CreateWasal = () => {
   }, [pickedPoint]);
 
   const handleCreate = async () => {
-    if (!user || !type || !policy || !name) return;
+    if (!user || !type || !policy || !name || !pickedPoint) return;
     setSubmitting(true);
     try {
+      const zoneData: ZoneData = {
+        type: "circle",
+        center: { lat: pickedPoint.lat, lng: pickedPoint.lng },
+        radius_meters: radiusM,
+      };
       const created = await wasalsService.create(
         {
           name,
@@ -99,8 +109,10 @@ const CreateWasal = () => {
           admin_contact_phone: phone || undefined,
           zone_label: zone || undefined,
           address: address || undefined,
-          center_lat: pickedPoint?.lat,
-          center_lng: pickedPoint?.lng,
+          center_lat: pickedPoint.lat,
+          center_lng: pickedPoint.lng,
+          radius_meters: radiusM,
+          zone_data: zoneData,
         },
         user.id,
       );
@@ -168,16 +180,15 @@ const CreateWasal = () => {
               ))}
             </div>
             <Button onClick={() => setStep(2)} className="w-full py-6 rounded-xl text-base font-semibold" disabled={!name || !policy}>
-              Next
+              Next — Draw Zone
             </Button>
           </div>
         )}
 
         {step === 2 && (
           <div className="animate-fade-in">
-            <h2 className="text-lg font-bold mb-1">Contact & Location</h2>
-            <p className="text-sm text-muted-foreground mb-4">Tap the map to drop a pin where your community is</p>
-
+            <h2 className="text-lg font-bold mb-1">Contact details</h2>
+            <p className="text-sm text-muted-foreground mb-4">How can members reach you? (optional)</p>
             <div className="space-y-4">
               <Input
                 placeholder="Contact phone"
@@ -187,7 +198,7 @@ const CreateWasal = () => {
               />
               <div className="relative">
                 <Input
-                  placeholder="Zone / District"
+                  placeholder="Zone / District (auto-fills from map)"
                   value={zone}
                   onChange={(e) => {
                     editedRef.current.zone = true;
@@ -201,7 +212,7 @@ const CreateWasal = () => {
               </div>
               <div className="relative">
                 <Input
-                  placeholder="Address (optional)"
+                  placeholder="Address (auto-fills from map)"
                   value={address}
                   onChange={(e) => {
                     editedRef.current.address = true;
@@ -213,28 +224,67 @@ const CreateWasal = () => {
                   <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted-foreground" />
                 )}
               </div>
+            </div>
+            <Button onClick={() => setStep(3)} className="w-full mt-6 py-6 rounded-xl text-base font-semibold">
+              Next — Draw Zone
+            </Button>
+          </div>
+        )}
 
-              <div>
-                <label className="text-sm font-medium block mb-1.5">Location pin</label>
-                <LeafletMap
-                  center={pickedPoint ?? userPos ?? DEFAULT_CENTER}
-                  zoom={userPos ? 13 : 11}
-                  userPosition={userPos}
-                  onPick={setPickedPoint}
-                  pickedPoint={pickedPoint}
-                  height={220}
-                />
-                <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
-                  <MapPin size={11} />
-                  {pickedPoint
-                    ? `Pinned at ${pickedPoint.lat.toFixed(4)}, ${pickedPoint.lng.toFixed(4)}`
-                    : "No pin yet — tap the map (optional, but helps members find you)"}
-                </p>
+        {step === 3 && (
+          <div className="animate-fade-in pb-6">
+            <h2 className="text-lg font-bold mb-1">Draw your Wasal zone</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Tap the map to set the center, then size the coverage area.
+              <span className="block text-[11px] mt-1 opacity-80">
+                Phase 1: circle (center + radius). Polygon drawing coming soon.
+              </span>
+            </p>
+
+            <LeafletMap
+              center={pickedPoint ?? userPos ?? DEFAULT_CENTER}
+              zoom={userPos ? 14 : 12}
+              userPosition={userPos}
+              onPick={setPickedPoint}
+              pickedPoint={pickedPoint}
+              pickedRadiusM={pickedPoint ? radiusM : undefined}
+              height={280}
+            />
+
+            <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
+              <MapPin size={11} />
+              {pickedPoint
+                ? `Center: ${pickedPoint.lat.toFixed(4)}, ${pickedPoint.lng.toFixed(4)}`
+                : "No center yet — tap the map to drop a pin."}
+            </p>
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-sm font-medium">Coverage radius</label>
+                <span className="text-sm font-semibold text-primary">
+                  {radiusM >= 1000 ? `${(radiusM / 1000).toFixed(1)} km` : `${radiusM} m`}
+                </span>
+              </div>
+              <Slider
+                value={[radiusM]}
+                min={MIN_RADIUS_M}
+                max={MAX_RADIUS_M}
+                step={50}
+                onValueChange={(v) => setRadiusM(v[0])}
+                disabled={!pickedPoint}
+              />
+              <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+                <span>{MIN_RADIUS_M} m</span>
+                <span>{MAX_RADIUS_M} m</span>
               </div>
             </div>
 
-            <Button onClick={handleCreate} className="w-full mt-6 py-6 rounded-xl text-base font-semibold" disabled={submitting}>
-              {submitting ? "Creating…" : "Create Wasal"}
+            <Button
+              onClick={handleCreate}
+              className="w-full mt-6 py-6 rounded-xl text-base font-semibold"
+              disabled={submitting || !pickedPoint}
+            >
+              {submitting ? "Creating…" : !pickedPoint ? "Tap map to set center" : "Create Wasal"}
             </Button>
           </div>
         )}
