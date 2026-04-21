@@ -30,6 +30,9 @@ import CreateService from "@/features/services/pages/CreateService";
 import MediaPage from "@/features/media/pages/MediaPage";
 import MediaModeration from "@/features/media/pages/MediaModeration";
 import WelfarePage from "@/features/welfare/pages/WelfarePage";
+import MarketplacePage from "@/features/marketplace/pages/MarketplacePage";
+import ListingForm from "@/features/marketplace/pages/ListingForm";
+import ListingDetailPage from "@/features/marketplace/pages/ListingDetailPage";
 import AdminPage from "@/features/admin/pages/AdminPage";
 import AdminAnnounce from "@/features/admin/pages/AdminAnnounce";
 import AdminUpdate from "@/features/admin/pages/AdminUpdate";
@@ -98,6 +101,10 @@ const AppRoutes = () => (
     <Route path={ROUTES.media} element={guarded(<MediaPage />)} />
     <Route path={ROUTES.mediaModerate} element={adminOnly(<MediaModeration />, "Moderate Media")} />
     <Route path={ROUTES.welfare} element={guarded(<WelfarePage />)} />
+    <Route path={ROUTES.marketplace} element={guarded(<MarketplacePage />)} />
+    <Route path={ROUTES.marketplaceCreate} element={guarded(<ListingForm />)} />
+    <Route path={ROUTES.marketplaceDetail} element={guarded(<ListingDetailPage />)} />
+    <Route path={ROUTES.marketplaceEdit} element={guarded(<ListingForm />)} />
 
     {/* Admin */}
     <Route path={ROUTES.admin} element={adminOnly(<AdminPage />, "Admin Panel")} />

@@ -41,6 +41,10 @@ export const ROUTES = {
   media: "/media",
   mediaModerate: "/media/moderate",
   welfare: "/welfare",
+  marketplace: "/marketplace",
+  marketplaceCreate: "/marketplace/new",
+  marketplaceDetail: "/marketplace/:id",
+  marketplaceEdit: "/marketplace/:id/edit",
 
   // Admin
   admin: "/admin",
@@ -64,3 +68,5 @@ export const toMemberProfile = (id: string) => `/members/${id}`;
 export const toChatThread = (id: string) => `/chat/${id}`;
 export const toGroupChatThread = (id: string) => `/chat/group/${id}`;
 export const toFeedPost = (id: string) => `/feed/${id}`;
+export const toMarketplaceDetail = (id: string) => `/marketplace/${id}`;
+export const toMarketplaceEdit = (id: string) => `/marketplace/${id}/edit`;
