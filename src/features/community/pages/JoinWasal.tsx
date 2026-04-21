@@ -187,9 +187,9 @@ const JoinWasal = () => {
       <StatusScreen
         icon={<XCircle size={44} className="text-destructive" />}
         title="Request declined"
-        body="The admin chose not to approve your request. Please reach out to a community admin if you believe this is a mistake."
-        cta="Back to Discovery"
-        onCta={() => navigate(ROUTES.findWasal)}
+        body="The admin chose not to approve your previous request. You can submit a new request below."
+        cta="Request again"
+        onCta={() => setRequest(null)}
       />
     );
   }
