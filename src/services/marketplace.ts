@@ -292,7 +292,6 @@ export const marketplaceService = {
     description?: string | null;
     location_text?: string | null;
   }): Promise<MarketplaceListing> {
-    // TODO(sql-batch): wire feed cross-posting through a schema-backed RPC/column once the SQL batch adds the final contract.
     const { data, error } = await supabase
       .from("marketplace_listings")
       .insert({
@@ -310,7 +309,16 @@ export const marketplaceService = {
       .single();
     if (error) throw marketplaceError(error, "Couldn't create listing.");
     if (!isMarketplaceListing(data)) throw new Error("Created listing data was incomplete.");
-    return validateMarketplaceListing(data);
+    const listing = validateMarketplaceListing(data);
+
+    try {
+      const { error: crossPostError } = await supabase.rpc("cross_post_to_feed", { p_listing_id: listing.id });
+      if (crossPostError) throw crossPostError;
+    } catch {
+      // Cross-posting is best-effort; listing creation should still succeed.
+    }
+
+    return listing;
   },
 
   async update(
