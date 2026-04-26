@@ -9,7 +9,6 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
-import { feedService } from "@/services/feed";
 import {
   CATEGORY_LABELS,
   MARKETPLACE_LIMITS,
@@ -37,6 +36,18 @@ interface PendingImage {
   preview: string;
 }
 
+const isMarketplaceCurrency = (value: string): value is MarketplaceCurrency =>
+  (CURRENCIES as readonly string[]).includes(value);
+
+const validatePendingImage = (file: File) => {
+  if (!(MARKETPLACE_LIMITS.allowedImageTypes as readonly string[]).includes(file.type)) {
+    throw new Error("Unsupported image type. Use JPG, PNG, or WEBP.");
+  }
+  if (file.size > MARKETPLACE_LIMITS.imageMaxBytes) {
+    throw new Error("Image too large. Max 10 MB.");
+  }
+};
+
 const ListingForm = () => {
   const navigate = useNavigate();
   const { id: editId } = useParams<{ id?: string }>();
@@ -59,6 +70,14 @@ const ListingForm = () => {
   const [existingImages, setExistingImages] = useState<MarketplaceImageWithUrl[]>([]);
   const [loadingDetail, setLoadingDetail] = useState(isEditMode);
   const [submitting, setSubmitting] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Load existing listing for edit
   useEffect(() => {
@@ -78,9 +97,10 @@ const ListingForm = () => {
         setExistingImages(data.images);
       })
       .catch((e) => {
+        const message = e instanceof Error ? e.message : "Couldn't load listing";
         toast({
           title: "Couldn't load listing",
-          description: (e as Error).message,
+          description: message,
           variant: "destructive",
         });
       })
@@ -128,7 +148,13 @@ const ListingForm = () => {
     }
     const next: PendingImage[] = [];
     for (const file of Array.from(files).slice(0, remaining)) {
-      next.push({ file, preview: URL.createObjectURL(file) });
+      try {
+        validatePendingImage(file);
+        next.push({ file, preview: URL.createObjectURL(file) });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Couldn't add image";
+        toast({ title: "Couldn't add image", description: message, variant: "destructive" });
+      }
     }
     setPendingImages((prev) => [...prev, ...next]);
   };
@@ -147,9 +173,10 @@ const ListingForm = () => {
       await marketplaceService.removeImage(img);
       setExistingImages((prev) => prev.filter((i) => i.id !== img.id));
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't remove image";
       toast({
         title: "Couldn't remove image",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     }
@@ -160,6 +187,7 @@ const ListingForm = () => {
     setSubmitting(true);
     try {
       let listingId: string;
+      const uploadedImages: MarketplaceImage[] = [];
 
       if (isEditMode && editId) {
         await marketplaceService.update(editId, {
@@ -199,33 +227,22 @@ const ListingForm = () => {
         });
       }
 
-      // Optional feed cross-post on create
-      if (!isEditMode && crossPostFeed) {
-        try {
-          await feedService.createAnnouncement({
-            wasal_id: wasal.id,
-            author_id: user.id,
-            title: `For sale: ${title.trim()}`,
-            body: `${description.trim() || "New listing in the neighborhood marketplace."}\n\nView it in the marketplace.`,
-            pinned: false,
-          });
-        } catch {
-          // Non-fatal — listing was created.
-        }
-      }
+      // TODO(sql-batch): implement marketplace-to-feed cross-posting through the final SQL-backed contract.
+      void crossPostFeed;
 
       toast({
         title: isEditMode ? "Listing updated" : "Listing published",
       });
       navigate(toMarketplaceDetail(listingId));
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't save listing";
       toast({
         title: "Couldn't save listing",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current) setSubmitting(false);
     }
   };
 
