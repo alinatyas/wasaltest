@@ -50,6 +50,7 @@ import MosqueAdminSettings from "@/features/mosque/pages/MosqueAdminSettings";
 
 import RequireAuth from "@/features/auth/RequireAuth";
 import RequireWasalRole from "@/features/auth/RequireWasalRole";
+import { AppErrorBoundary } from "@/components/system/AppErrorBoundary";
 
 /**
  * All routes in one table. Routes that require a logged-in user are
@@ -57,7 +58,8 @@ import RequireWasalRole from "@/features/auth/RequireWasalRole";
  * are additionally wrapped in <RequireWasalRole> for a consistent UI
  * gate on top of the server-side RLS / RPC checks.
  */
-const guarded = (el: JSX.Element) => <RequireAuth>{el}</RequireAuth>;
+const page = (el: JSX.Element) => <AppErrorBoundary>{el}</AppErrorBoundary>;
+const guarded = (el: JSX.Element) => page(<RequireAuth>{el}</RequireAuth>);
 const adminOnly = (el: JSX.Element, title: string) =>
   guarded(<RequireWasalRole level="admin" title={title}>{el}</RequireWasalRole>);
 const mainAdminOnly = (el: JSX.Element, title: string) =>
@@ -65,12 +67,12 @@ const mainAdminOnly = (el: JSX.Element, title: string) =>
 
 const AppRoutes = () => (
   <Routes>
-    <Route path={ROUTES.index} element={<Index />} />
+    <Route path={ROUTES.index} element={page(<Index />)} />
 
     {/* Public onboarding */}
-    <Route path={ROUTES.welcome} element={<Welcome />} />
-    <Route path={ROUTES.onboardingPhone} element={<EmailEntry />} />
-    <Route path={ROUTES.onboardingOtp} element={<OTPVerify />} />
+    <Route path={ROUTES.welcome} element={page(<Welcome />)} />
+    <Route path={ROUTES.onboardingPhone} element={page(<EmailEntry />)} />
+    <Route path={ROUTES.onboardingOtp} element={page(<OTPVerify />)} />
 
     {/* Authenticated onboarding (profile setup) */}
     <Route path={ROUTES.onboardingSuccess} element={guarded(<OnboardingSuccess />)} />
@@ -122,7 +124,7 @@ const AppRoutes = () => (
     <Route path={ROUTES.mosqueNotifications} element={guarded(<PrayerNotificationsPage />)} />
     <Route path={ROUTES.mosqueAdminSettings} element={adminOnly(<MosqueAdminSettings />, "Mosque Settings")} />
 
-    <Route path="*" element={<NotFound />} />
+    <Route path="*" element={page(<NotFound />)} />
   </Routes>
 );
 

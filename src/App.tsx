@@ -1,7 +1,6 @@
 import AppProviders from "./app/AppProviders";
 import AppRoutes from "./app/AppRoutes";
 import { PhoneFrame } from "@/shared/components/layout";
-import { AppErrorBoundary } from "@/components/system/AppErrorBoundary";
 
 /**
  * Wasal — Mobile community prototype.
@@ -10,9 +9,7 @@ import { AppErrorBoundary } from "@/components/system/AppErrorBoundary";
 const App = () => (
   <AppProviders>
     <PhoneFrame>
-      <AppErrorBoundary>
-        <AppRoutes />
-      </AppErrorBoundary>
+      <AppRoutes />
     </PhoneFrame>
   </AppProviders>
 );

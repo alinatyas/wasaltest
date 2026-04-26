@@ -3,6 +3,7 @@ import { wasalsService } from "@/services/wasals";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import type { Wasal, MembershipStatus } from "@/shared/types/database";
+import { activeMembershipSchema } from "@/services/schemas/supabaseSchemas";
 
 const STORAGE_KEY = "wasal:active_wasal_id";
 
@@ -90,7 +91,9 @@ export const useActiveWasal = (): UseActiveWasalResult => {
           .eq("user_id", user.id)
           .maybeSingle();
         if (membershipError) throw membershipError;
-        if (m?.status === "approved") {
+        const membership = activeMembershipSchema.safeParse(m);
+        if (!membership.success && m) throw new Error("Active membership data was incomplete.");
+        if (membership.data?.status === "approved") {
           chosen = await wasalsService.getById(stored);
         } else {
           // Stale pointer (member left / was declined / pending) — drop it.

@@ -17,6 +17,9 @@ export interface FeedPageOptions {
   pageSize?: number;
 }
 
+export const FEED_PAGE_SIZE = 20;
+export const FEED_HARD_CAP = 100;
+
 /**
  * Fetch profiles for the given user ids in a single query.
  * Returns a Map keyed by user id. Missing profiles map to null on the caller.
@@ -53,7 +56,7 @@ export const feedService = {
       .order("pinned", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(options.pageSize ?? 20);
+      .limit(Math.min(options.pageSize ?? FEED_PAGE_SIZE, FEED_HARD_CAP));
 
     if (options.before) {
       query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);

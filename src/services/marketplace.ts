@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { profilesService } from "@/services/profiles";
 import type { Profile } from "@/shared/types/database";
+import { validateMarketplaceListing } from "@/services/schemas/supabaseSchemas";
 
 // ---------- Types -----------------------------------------------------
 
@@ -73,7 +74,8 @@ export const CATEGORY_LABELS: Record<MarketplaceCategory, string> = {
 
 const BUCKET = "marketplace-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
-const DEFAULT_PAGE_SIZE = 20;
+export const MARKETPLACE_PAGE_SIZE = 20;
+export const MARKETPLACE_HARD_CAP = 100;
 
 export interface MarketplacePageOptions {
   category?: MarketplaceCategory;
@@ -172,7 +174,7 @@ export const marketplaceService = {
       .eq("wasal_id", wasalId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(opts.pageSize ?? DEFAULT_PAGE_SIZE);
+      .limit(Math.min(opts.pageSize ?? MARKETPLACE_PAGE_SIZE, MARKETPLACE_HARD_CAP));
 
     q = q.eq("status", opts.status ?? "active");
     if (opts.category) q = q.eq("category", opts.category);
@@ -182,7 +184,7 @@ export const marketplaceService = {
 
     const { data, error } = await q;
     if (error) throw marketplaceError(error, "Couldn't load marketplace listings.");
-    const rows = (data ?? []).filter(isMarketplaceListing);
+    const rows = (data ?? []).filter(isMarketplaceListing).map(validateMarketplaceListing);
     if (rows.length === 0) return [];
 
     // Sellers
@@ -245,7 +247,7 @@ export const marketplaceService = {
       .neq("status", "deleted")
       .order("created_at", { ascending: false });
     if (error) throw marketplaceError(error, "Couldn't load your listings.");
-    return (data ?? []).filter(isMarketplaceListing);
+    return (data ?? []).filter(isMarketplaceListing).map(validateMarketplaceListing);
   },
 
   /** Full detail incl. all images (signed URLs) and full seller profile. */
@@ -258,7 +260,7 @@ export const marketplaceService = {
     if (error) throw marketplaceError(error, "Couldn't load listing.");
     if (!data) return null;
     if (!isMarketplaceListing(data)) throw new Error("Listing data was incomplete.");
-    const listing = data;
+    const listing = validateMarketplaceListing(data);
 
     const [seller, imagesRes] = await Promise.all([
       profilesService.getById(listing.seller_id),
@@ -308,7 +310,7 @@ export const marketplaceService = {
       .single();
     if (error) throw marketplaceError(error, "Couldn't create listing.");
     if (!isMarketplaceListing(data)) throw new Error("Created listing data was incomplete.");
-    return data;
+    return validateMarketplaceListing(data);
   },
 
   async update(
