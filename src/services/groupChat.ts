@@ -95,14 +95,25 @@ export const groupChatService = {
     return (data ?? null) as GroupConversation | null;
   },
 
-  async listMessages(conversationId: string): Promise<GroupMessage[]> {
-    const { data, error } = await supabase
+  async listMessages(
+    conversationId: string,
+    options: { before?: Pick<GroupMessage, "created_at" | "id">; pageSize?: number } = {},
+  ): Promise<GroupMessage[]> {
+    let query = supabase
       .from("group_messages")
       .select("*")
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(options.pageSize ?? 30);
+
+    if (options.before) {
+      query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
-    return (data ?? []) as GroupMessage[];
+    return [...((data ?? []) as GroupMessage[])].reverse();
   },
 
   async send(conversationId: string, senderId: string, body: string): Promise<GroupMessage> {
