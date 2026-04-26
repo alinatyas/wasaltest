@@ -1,5 +1,9 @@
 import { supabase } from "@/lib/supabase";
 import type { DirectMessage, Profile } from "@/shared/types/database";
+import { validateDirectMessage } from "@/services/schemas/supabaseSchemas";
+
+export const DIRECT_MESSAGE_PAGE_SIZE = 30;
+export const DIRECT_MESSAGE_HARD_CAP = 120;
 
 export interface ConversationSummary {
   id: string;
@@ -30,7 +34,7 @@ export const messagesService = {
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(options.pageSize ?? 30);
+      .limit(Math.min(options.pageSize ?? DIRECT_MESSAGE_PAGE_SIZE, DIRECT_MESSAGE_HARD_CAP));
 
     if (options.before) {
       query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);
@@ -38,7 +42,7 @@ export const messagesService = {
 
     const { data, error } = await query;
     if (error) throw error;
-    return [...(data ?? [])].reverse();
+    return (data ?? []).map(validateDirectMessage).reverse();
   },
 
   async send(conversationId: string, senderId: string, body: string): Promise<DirectMessage> {
@@ -48,7 +52,7 @@ export const messagesService = {
       .select()
       .single();
     if (error) throw error;
-    return data;
+    return validateDirectMessage(data);
   },
 
   async listMyConversations(userId: string): Promise<ConversationSummary[]> {
