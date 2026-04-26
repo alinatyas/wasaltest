@@ -73,7 +73,8 @@ export const CATEGORY_LABELS: Record<MarketplaceCategory, string> = {
 
 const BUCKET = "marketplace-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
-const DEFAULT_PAGE_SIZE = 20;
+export const MARKETPLACE_PAGE_SIZE = 20;
+export const MARKETPLACE_HARD_CAP = 100;
 
 export interface MarketplacePageOptions {
   category?: MarketplaceCategory;
@@ -172,7 +173,7 @@ export const marketplaceService = {
       .eq("wasal_id", wasalId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(opts.pageSize ?? DEFAULT_PAGE_SIZE);
+      .limit(Math.min(opts.pageSize ?? MARKETPLACE_PAGE_SIZE, MARKETPLACE_HARD_CAP));
 
     q = q.eq("status", opts.status ?? "active");
     if (opts.category) q = q.eq("category", opts.category);
