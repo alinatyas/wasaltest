@@ -17,7 +17,22 @@ import PrayerCard from "@/features/mosque/components/PrayerCard";
 import { mosqueService } from "@/services/mosque";
 import { toast } from "@/hooks/use-toast";
 import { toChatThread } from "@/shared/constants/routes";
-import type { FeedPostType, WasalMembership } from "@/shared/types/database";
+import type { FeedPost, FeedPostType, WasalMembership } from "@/shared/types/database";
+
+const isFeedPost = (value: unknown): value is FeedPost => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.wasal_id === "string" &&
+    typeof row.author_id === "string" &&
+    typeof row.body === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const sortFeedPosts = (rows: FeedPostWithAuthor[]) =>
+  [...rows].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
 
 const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
   announcement: {
@@ -60,22 +75,33 @@ const HomePage = () => {
   const [posts, setPosts] = useState<FeedPostWithAuthor[]>([]);
   const [membership, setMembership] = useState<WasalMembership | null>(null);
   const [membershipChecked, setMembershipChecked] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Load membership + posts
   useEffect(() => {
     if (!wasal || !user) return;
     let cancelled = false;
     setMembershipChecked(false);
-    Promise.all([
-      membershipsService.getMyMembership(wasal.id, user.id),
-      feedService.list(wasal.id),
-    ])
-      .then(([m, p]) => {
+    setLoadError(null);
+    void (async () => {
+      try {
+        const [m, p] = await Promise.all([
+          membershipsService.getMyMembership(wasal.id, user.id),
+          feedService.list(wasal.id),
+        ]);
         if (cancelled) return;
         setMembership(m);
         setPosts(p);
-      })
-      .finally(() => { if (!cancelled) setMembershipChecked(true); });
+      } catch (error) {
+        if (!cancelled) {
+          const message = error instanceof Error ? error.message : "Couldn't load home data";
+          setLoadError(message);
+          toast({ title: "Couldn't load home", description: message, variant: "destructive" });
+        }
+      } finally {
+        if (!cancelled) setMembershipChecked(true);
+      }
+    })();
     return () => { cancelled = true; };
   }, [wasal, user]);
 
@@ -92,15 +118,37 @@ const HomePage = () => {
   // Realtime: refresh on any change to feed_posts in this Wasal.
   useEffect(() => {
     if (!wasal) return;
+    let cancelled = false;
     const channel = supabase
       .channel(`feed:${wasal.id}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "feed_posts", filter: `wasal_id=eq.${wasal.id}` },
-        () => { void feedService.list(wasal.id).then(setPosts); },
+        async (payload) => {
+          if (payload.eventType === "DELETE" && isFeedPost(payload.old)) {
+            const removed = payload.old;
+            setPosts((prev) => prev.filter((p) => p.id !== removed.id));
+            return;
+          }
+          if (!isFeedPost(payload.new)) return;
+          try {
+            const post = await feedService.getPost(payload.new.id);
+            if (cancelled || !post) return;
+            setPosts((prev) => {
+              const byId = new Map(prev.map((p) => [p.id, p]));
+              byId.set(post.id, post);
+              return sortFeedPosts(Array.from(byId.values()));
+            });
+          } catch (error) {
+            if (!cancelled) {
+              const message = error instanceof Error ? error.message : "Couldn't update feed";
+              toast({ title: "Couldn't update feed", description: message, variant: "destructive" });
+            }
+          }
+        },
       )
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { cancelled = true; void supabase.removeChannel(channel); };
   }, [wasal]);
 
   // No wasal yet → guide them
@@ -201,7 +249,15 @@ const HomePage = () => {
 
         <div className="mx-4 mt-4">
           <h3 className="text-sm font-semibold mb-3 text-foreground">📢 Community Feed</h3>
-          {posts.length === 0 && (
+          {loadError && (
+            <div className="py-6 text-center">
+              <p className="text-xs text-destructive">Couldn't load feed.</p>
+              <button type="button" onClick={() => window.location.reload()} className="mt-2 text-xs font-medium text-primary">
+                Retry
+              </button>
+            </div>
+          )}
+          {!loadError && posts.length === 0 && (
             <p className="text-xs text-muted-foreground py-6 text-center">No posts yet. Stay tuned!</p>
           )}
           <div className="space-y-3">
