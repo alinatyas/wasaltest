@@ -29,7 +29,6 @@ export interface MarketplaceListing {
   status: MarketplaceStatus;
   created_at: string;
   updated_at: string;
-  cross_post_to_feed: boolean;
 }
 
 export interface MarketplaceImage {
@@ -74,6 +73,14 @@ export const CATEGORY_LABELS: Record<MarketplaceCategory, string> = {
 
 const BUCKET = "marketplace-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
+const DEFAULT_PAGE_SIZE = 20;
+
+export interface MarketplacePageOptions {
+  category?: MarketplaceCategory;
+  status?: MarketplaceStatus;
+  before?: Pick<MarketplaceListing, "created_at" | "id">;
+  pageSize?: number;
+}
 
 // ---------- Helpers ---------------------------------------------------
 
@@ -93,13 +100,46 @@ const validateImage = (file: File) => {
   }
 };
 
+const marketplaceError = (error: { message?: string } | null, fallback: string) => {
+  if (!error) return new Error(fallback);
+  if (error.message?.includes("Could not find") || error.message?.includes("schema cache")) {
+    return new Error("Marketplace is not ready in this environment yet.");
+  }
+  if (error.message?.includes("row-level security") || error.message?.includes("permission denied")) {
+    return new Error("You don't have permission to update this listing.");
+  }
+  return new Error(error.message || fallback);
+};
+
+const isMarketplaceListing = (value: unknown): value is MarketplaceListing => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.wasal_id === "string" &&
+    typeof row.seller_id === "string" &&
+    typeof row.title === "string" &&
+    typeof row.category === "string" &&
+    typeof row.price_cents === "number" &&
+    typeof row.currency === "string" &&
+    typeof row.negotiable === "boolean" &&
+    typeof row.status === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const isMarketplaceImage = (value: unknown): value is MarketplaceImage => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && typeof row.listing_id === "string" && typeof row.storage_path === "string" && typeof row.ord === "number";
+};
+
 const sign = async (path: string): Promise<string | null> => {
-  try {
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
-    return data?.signedUrl ?? null;
-  } catch {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
+  if (error) {
     return null;
   }
+  return data?.signedUrl ?? null;
 };
 
 export const formatPrice = (cents: number, currency: MarketplaceCurrency): string => {
@@ -124,20 +164,25 @@ export const marketplaceService = {
    */
   async list(
     wasalId: string,
-    opts: { category?: MarketplaceCategory; status?: MarketplaceStatus } = {},
+    opts: MarketplacePageOptions = {},
   ): Promise<ListingWithExtras[]> {
     let q = supabase
       .from("marketplace_listings")
       .select("*")
       .eq("wasal_id", wasalId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(opts.pageSize ?? DEFAULT_PAGE_SIZE);
 
     q = q.eq("status", opts.status ?? "active");
     if (opts.category) q = q.eq("category", opts.category);
+    if (opts.before) {
+      q = q.or(`created_at.lt.${opts.before.created_at},and(created_at.eq.${opts.before.created_at},id.lt.${opts.before.id})`);
+    }
 
     const { data, error } = await q;
-    if (error) throw error;
-    const rows = (data ?? []) as MarketplaceListing[];
+    if (error) throw marketplaceError(error, "Couldn't load marketplace listings.");
+    const rows = (data ?? []).filter(isMarketplaceListing);
     if (rows.length === 0) return [];
 
     // Sellers
@@ -148,15 +193,16 @@ export const marketplaceService = {
     // Images for these listings (only first per listing needed for the card,
     // but we fetch all and pick lowest `ord` to keep one round-trip).
     const ids = rows.map((r) => r.id);
-    const { data: imgs } = await supabase
+    const { data: imgs, error: imgError } = await supabase
       .from("marketplace_images")
       .select("*")
       .in("listing_id", ids)
       .order("ord", { ascending: true });
+    if (imgError) throw marketplaceError(imgError, "Couldn't load listing images.");
 
     const firstByListing = new Map<string, MarketplaceImage>();
     const countByListing = new Map<string, number>();
-    for (const img of (imgs ?? []) as MarketplaceImage[]) {
+    for (const img of (imgs ?? []).filter(isMarketplaceImage)) {
       countByListing.set(img.listing_id, (countByListing.get(img.listing_id) ?? 0) + 1);
       if (!firstByListing.has(img.listing_id)) firstByListing.set(img.listing_id, img);
     }
@@ -198,8 +244,8 @@ export const marketplaceService = {
       .eq("seller_id", sellerId)
       .neq("status", "deleted")
       .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []) as MarketplaceListing[];
+    if (error) throw marketplaceError(error, "Couldn't load your listings.");
+    return (data ?? []).filter(isMarketplaceListing);
   },
 
   /** Full detail incl. all images (signed URLs) and full seller profile. */
@@ -209,9 +255,10 @@ export const marketplaceService = {
       .select("*")
       .eq("id", id)
       .maybeSingle();
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't load listing.");
     if (!data) return null;
-    const listing = data as MarketplaceListing;
+    if (!isMarketplaceListing(data)) throw new Error("Listing data was incomplete.");
+    const listing = data;
 
     const [seller, imagesRes] = await Promise.all([
       profilesService.getById(listing.seller_id),
@@ -222,8 +269,8 @@ export const marketplaceService = {
         .order("ord", { ascending: true }),
     ]);
 
-    if (imagesRes.error) throw imagesRes.error;
-    const rawImages = (imagesRes.data ?? []) as MarketplaceImage[];
+    if (imagesRes.error) throw marketplaceError(imagesRes.error, "Couldn't load listing images.");
+    const rawImages = (imagesRes.data ?? []).filter(isMarketplaceImage);
     const images: MarketplaceImageWithUrl[] = await Promise.all(
       rawImages.map(async (img) => ({ ...img, signed_url: await sign(img.storage_path) })),
     );
@@ -242,8 +289,8 @@ export const marketplaceService = {
     negotiable: boolean;
     description?: string | null;
     location_text?: string | null;
-    cross_post_to_feed?: boolean;
   }): Promise<MarketplaceListing> {
+    // TODO(sql-batch): wire feed cross-posting through a schema-backed RPC/column once the SQL batch adds the final contract.
     const { data, error } = await supabase
       .from("marketplace_listings")
       .insert({
@@ -256,12 +303,12 @@ export const marketplaceService = {
         negotiable: input.negotiable,
         description: input.description?.trim() || null,
         location_text: input.location_text?.trim() || null,
-        cross_post_to_feed: input.cross_post_to_feed ?? false,
       })
       .select()
       .single();
-    if (error) throw error;
-    return data as MarketplaceListing;
+    if (error) throw marketplaceError(error, "Couldn't create listing.");
+    if (!isMarketplaceListing(data)) throw new Error("Created listing data was incomplete.");
+    return data;
   },
 
   async update(
@@ -276,12 +323,11 @@ export const marketplaceService = {
         | "negotiable"
         | "description"
         | "location_text"
-        | "cross_post_to_feed"
       >
     >,
   ): Promise<void> {
     const { error } = await supabase.from("marketplace_listings").update(patch).eq("id", id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't update listing.");
   },
 
   async setStatus(id: string, status: MarketplaceStatus): Promise<void> {
@@ -289,7 +335,7 @@ export const marketplaceService = {
       .from("marketplace_listings")
       .update({ status })
       .eq("id", id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't update listing status.");
   },
 
   /** Soft-delete: status -> 'deleted'. Hidden from members; seller still sees in own list. */
@@ -322,7 +368,7 @@ export const marketplaceService = {
         cacheControl: "3600",
         upsert: false,
       });
-    if (upErr) throw upErr;
+    if (upErr) throw marketplaceError(upErr, "Couldn't upload listing image.");
 
     const { data, error } = await supabase
       .from("marketplace_images")
@@ -335,14 +381,15 @@ export const marketplaceService = {
       if (error.message?.includes("marketplace_image_cap_exceeded")) {
         throw new Error(`Each listing can have at most ${MARKETPLACE_LIMITS.maxImages} images.`);
       }
-      throw error;
+      throw marketplaceError(error, "Couldn't save listing image.");
     }
-    return data as MarketplaceImage;
+    if (!isMarketplaceImage(data)) throw new Error("Uploaded image data was incomplete.");
+    return data;
   },
 
   async removeImage(image: Pick<MarketplaceImage, "id" | "storage_path">): Promise<void> {
     await supabase.storage.from(BUCKET).remove([image.storage_path]).catch(() => undefined);
     const { error } = await supabase.from("marketplace_images").delete().eq("id", image.id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't remove listing image.");
   },
 };
