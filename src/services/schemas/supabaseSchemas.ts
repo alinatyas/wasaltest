@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { DirectMessage, Profile } from "@/shared/types/database";
+import type { MarketplaceListing } from "@/services/marketplace";
 
 export class SupabaseValidationError extends Error {
   constructor(entity: string) {
@@ -7,7 +9,7 @@ export class SupabaseValidationError extends Error {
   }
 }
 
-export const profileSchema = z.object({
+export const profileSchema: z.ZodType<Profile> = z.object({
   id: z.string(),
   display_name: z.string(),
   account_type: z.enum(["individual", "family"]),
@@ -27,7 +29,7 @@ export const profileSchema = z.object({
   updated_at: z.string(),
 });
 
-export const directMessageSchema = z.object({
+export const directMessageSchema: z.ZodType<DirectMessage> = z.object({
   id: z.string(),
   conversation_id: z.string(),
   sender_id: z.string(),
@@ -39,7 +41,7 @@ export const activeMembershipSchema = z.object({
   status: z.enum(["pending", "approved", "declined", "removed"]),
 });
 
-export const marketplaceListingSchema = z.object({
+export const marketplaceListingSchema: z.ZodType<MarketplaceListing> = z.object({
   id: z.string(),
   wasal_id: z.string(),
   seller_id: z.string(),
