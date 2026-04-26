@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { MessageCircle, Users, Lock, Plus } from "lucide-react";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
@@ -10,6 +10,34 @@ import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
 import { toChatThread, toGroupChatThread, ROUTES } from "@/shared/constants/routes";
 import type { DirectMessage } from "@/shared/types/database";
+
+type GroupMessageSummary = Pick<DirectMessage, "id" | "conversation_id" | "body" | "created_at"> & {
+  status?: string;
+};
+
+const isDirectMessage = (value: unknown): value is DirectMessage => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.conversation_id === "string" &&
+    typeof row.sender_id === "string" &&
+    typeof row.body === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const isGroupMessageSummary = (value: unknown): value is GroupMessageSummary => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.conversation_id === "string" && typeof row.body === "string" && typeof row.created_at === "string";
+};
+
+const isGroupConversationSummary = (value: unknown): value is GroupConversationSummary => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && typeof row.wasal_id === "string" && typeof row.title === "string";
+};
 
 const sortByLastAt = <T extends { last_at: string | null; created_at?: string }>(rows: T[]) =>
   [...rows].sort((a, b) => {
@@ -29,6 +57,7 @@ const ChatPage = () => {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const groupIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!user) {
@@ -49,6 +78,7 @@ const ChatPage = () => {
         if (cancelled) return;
         setDirect(sortByLastAt(dms));
         setGroups(sortByLastAt(gs));
+        groupIdsRef.current = new Set(gs.map((g) => g.id));
         setIsAdmin(!!mine && (mine.role === "main_admin" || mine.role === "deputy_admin"));
       } catch (err) {
         if (!cancelled) setError((err as Error).message);
@@ -65,11 +95,11 @@ const ChatPage = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "direct_messages" },
         (payload) => {
-          const msg = payload.new as DirectMessage;
+          if (!isDirectMessage(payload.new)) return;
+          const msg = payload.new;
           setDirect((prev) => {
             const idx = prev.findIndex((c) => c.id === msg.conversation_id);
             if (idx === -1) {
-              void loadAll();
               return prev;
             }
             const next = [...prev];
@@ -86,12 +116,43 @@ const ChatPage = () => {
           .on(
             "postgres_changes",
             { event: "*", schema: "public", table: "group_conversations", filter: `wasal_id=eq.${wasal.id}` },
-            () => void loadAll(),
+            (payload) => {
+              if (payload.eventType === "DELETE" && isGroupConversationSummary(payload.old)) {
+                const deleted = payload.old;
+                groupIdsRef.current.delete(deleted.id);
+                setGroups((prev) => prev.filter((g) => g.id !== deleted.id));
+                return;
+              }
+              if (!isGroupConversationSummary(payload.new)) return;
+              const row = payload.new;
+              groupIdsRef.current.add(row.id);
+              setGroups((prev) => {
+                const idx = prev.findIndex((g) => g.id === row.id);
+                if (idx === -1) return sortByLastAt([...prev, { ...row, last_message: null, last_at: null }]);
+                const next = [...prev];
+                next[idx] = { ...next[idx], ...row };
+                return sortByLastAt(next);
+              });
+            },
           )
           .on(
             "postgres_changes",
-            { event: "INSERT", schema: "public", table: "group_messages" },
-            () => void loadAll(),
+            { event: "*", schema: "public", table: "group_messages" },
+            (payload) => {
+              const row = isGroupMessageSummary(payload.new) ? payload.new : isGroupMessageSummary(payload.old) ? payload.old : null;
+              if (!row || !groupIdsRef.current.has(row.conversation_id)) return;
+              setGroups((prev) => {
+                const idx = prev.findIndex((g) => g.id === row.conversation_id);
+                if (idx === -1) return prev;
+                const next = [...prev];
+                next[idx] = {
+                  ...next[idx],
+                  last_message: row.status && row.status !== "visible" ? "[Message removed]" : row.body,
+                  last_at: row.created_at,
+                };
+                return sortByLastAt(next);
+              });
+            },
           )
           .subscribe()
       : null;
