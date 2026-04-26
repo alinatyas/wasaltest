@@ -293,6 +293,7 @@ export const marketplaceService = {
     location_text?: string | null;
     cross_post_to_feed?: boolean;
   }): Promise<MarketplaceListing> {
+    // TODO(sql-batch): wire feed cross-posting through a schema-backed RPC/column once the SQL batch adds the final contract.
     const { data, error } = await supabase
       .from("marketplace_listings")
       .insert({
@@ -305,12 +306,12 @@ export const marketplaceService = {
         negotiable: input.negotiable,
         description: input.description?.trim() || null,
         location_text: input.location_text?.trim() || null,
-        cross_post_to_feed: input.cross_post_to_feed ?? false,
       })
       .select()
       .single();
-    if (error) throw error;
-    return data as MarketplaceListing;
+    if (error) throw marketplaceError(error, "Couldn't create listing.");
+    if (!isMarketplaceListing(data)) throw new Error("Created listing data was incomplete.");
+    return data;
   },
 
   async update(
@@ -330,7 +331,7 @@ export const marketplaceService = {
     >,
   ): Promise<void> {
     const { error } = await supabase.from("marketplace_listings").update(patch).eq("id", id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't update listing.");
   },
 
   async setStatus(id: string, status: MarketplaceStatus): Promise<void> {
@@ -338,7 +339,7 @@ export const marketplaceService = {
       .from("marketplace_listings")
       .update({ status })
       .eq("id", id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't update listing status.");
   },
 
   /** Soft-delete: status -> 'deleted'. Hidden from members; seller still sees in own list. */
@@ -371,7 +372,7 @@ export const marketplaceService = {
         cacheControl: "3600",
         upsert: false,
       });
-    if (upErr) throw upErr;
+    if (upErr) throw marketplaceError(upErr, "Couldn't upload listing image.");
 
     const { data, error } = await supabase
       .from("marketplace_images")
@@ -384,14 +385,15 @@ export const marketplaceService = {
       if (error.message?.includes("marketplace_image_cap_exceeded")) {
         throw new Error(`Each listing can have at most ${MARKETPLACE_LIMITS.maxImages} images.`);
       }
-      throw error;
+      throw marketplaceError(error, "Couldn't save listing image.");
     }
-    return data as MarketplaceImage;
+    if (!isMarketplaceImage(data)) throw new Error("Uploaded image data was incomplete.");
+    return data;
   },
 
   async removeImage(image: Pick<MarketplaceImage, "id" | "storage_path">): Promise<void> {
     await supabase.storage.from(BUCKET).remove([image.storage_path]).catch(() => undefined);
     const { error } = await supabase.from("marketplace_images").delete().eq("id", image.id);
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't remove listing image.");
   },
 };
