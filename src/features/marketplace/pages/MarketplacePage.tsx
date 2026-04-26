@@ -178,6 +178,19 @@ const MarketplacePage = () => {
         {loading && (
           <p className="text-xs text-muted-foreground py-10 text-center">Loading listings…</p>
         )}
+        {!loading && error && (
+          <div className="py-16 text-center">
+            <ShoppingBag size={36} className="text-muted-foreground mx-auto mb-2" />
+            <p className="text-sm font-semibold text-destructive">Couldn't load listings</p>
+            <p className="text-xs text-muted-foreground mt-1 mb-5 break-words">{error}</p>
+            <button
+              onClick={() => void loadListings()}
+              className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+            >
+              Retry
+            </button>
+          </div>
+        )}
         {isEmpty && (
           <div className="py-16 text-center">
             <ShoppingBag size={36} className="text-muted-foreground mx-auto mb-2" />
