@@ -83,11 +83,14 @@ const ChatThread = () => {
         { event: "*", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${id}` },
         (payload) => {
           if (payload.eventType === "INSERT" && isDirectMessage(payload.new)) {
-            setMessages((prev) => mergeDirectMessage(prev, payload.new));
+            const msg = payload.new;
+            setMessages((prev) => mergeDirectMessage(prev, msg));
           } else if (payload.eventType === "UPDATE" && isDirectMessage(payload.new)) {
-            setMessages((prev) => prev.map((m) => (m.id === payload.new.id ? payload.new : m)));
+            const msg = payload.new;
+            setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
           } else if (payload.eventType === "DELETE" && isDirectMessage(payload.old)) {
-            setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
+            const msg = payload.old;
+            setMessages((prev) => prev.filter((m) => m.id !== msg.id));
           }
         },
       )
