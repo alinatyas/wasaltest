@@ -63,6 +63,11 @@ export const useActiveWasal = (): UseActiveWasalResult => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const isMountedRef = useRef(true);
+  const realtimeKeyRef = useRef(
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : Math.random().toString(36).slice(2),
+  );
 
   const load = useCallback(async () => {
     if (!user) {
@@ -138,7 +143,7 @@ export const useActiveWasal = (): UseActiveWasalResult => {
     if (!user) return undefined;
 
     const channel = supabase
-      .channel(`active-wasal-membership-${user.id}`)
+      .channel(`active-wasal-membership-${user.id}-${realtimeKeyRef.current}`)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "wasal_memberships", filter: `user_id=eq.${user.id}` },
