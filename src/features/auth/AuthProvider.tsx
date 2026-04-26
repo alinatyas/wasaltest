@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
+import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 
 interface AuthContextValue {
@@ -21,15 +22,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setSession(next);
     });
     // 2. Then load any existing session.
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        setSession(data.session);
+      })
+      .catch((error: unknown) => {
+        // eslint-disable-next-line no-console
+        console.error("[AuthProvider.getSession]", error);
+        toast.error("Could not restore your session. Please try again.");
+      })
+      .finally(() => setLoading(false));
     return () => sub.subscription.unsubscribe();
   }, []);
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
   };
 
   return (
