@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   CheckCircle2, ChevronLeft, ChevronRight, MapPin, MessageCircle,
@@ -39,28 +39,40 @@ const ListingDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [imgIndex, setImgIndex] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const isMountedRef = useRef(true);
 
-  const reload = async () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const reload = useCallback(async () => {
     if (!id) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const data = await marketplaceService.getById(id);
-      setListing(data);
+      if (isMountedRef.current) setListing(data);
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't load listing";
+      if (isMountedRef.current) setLoadError(message);
       toast({
         title: "Couldn't load listing",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     void reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [reload]);
 
   const isOwner = !!user && !!listing && user.id === listing.seller_id;
   const sellerIdentity = resolveVisibleIdentity(listing?.seller ?? null, user?.id);
@@ -68,6 +80,11 @@ const ListingDetailPage = () => {
   const handleMessageSeller = async () => {
     if (!user || !listing || !wasal) return;
     if (isOwner) return;
+    if (!listing.seller) {
+      toast({ title: "Seller unavailable", description: "This seller can no longer be contacted.", variant: "destructive" });
+      return;
+    }
+    if (opening) return;
     setOpening(true);
     try {
       const conv = await messagesService.openConversation(listing.wasal_id, listing.seller_id);
@@ -75,43 +92,54 @@ const ListingDetailPage = () => {
       // We could prefix with the listing title later if desired.
       navigate(toChatThread(conv));
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't open chat";
       toast({
         title: "Couldn't open chat",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setOpening(false);
+      if (isMountedRef.current) setOpening(false);
     }
   };
 
   const handleMarkSold = async () => {
     if (!listing) return;
+    if (actionBusy) return;
+    setActionBusy(true);
     try {
       await marketplaceService.setStatus(listing.id, listing.status === "sold" ? "active" : "sold");
       await reload();
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't update status";
       toast({
         title: "Couldn't update status",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
+    } finally {
+      if (isMountedRef.current) setActionBusy(false);
     }
   };
 
   const handleDelete = async () => {
     if (!listing) return;
     if (!window.confirm("Delete this listing? It will no longer be visible to neighbors.")) return;
+    if (actionBusy) return;
+    setActionBusy(true);
     try {
       await marketplaceService.softDelete(listing.id);
       toast({ title: "Listing removed" });
       navigate(ROUTES.marketplace);
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't delete";
       toast({
         title: "Couldn't delete",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
+    } finally {
+      if (isMountedRef.current) setActionBusy(false);
     }
   };
 
