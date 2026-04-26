@@ -38,6 +38,7 @@ export const MEDIA_LIMITS = {
 
 const BUCKET = "wasal-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
+const DEFAULT_PAGE_SIZE = 30;
 
 const detectKind = (file: File): MediaKind | null => {
   if ((MEDIA_LIMITS.allowedImageTypes as readonly string[]).includes(file.type)) return "image";
@@ -74,19 +75,12 @@ const hydrateUploaders = async (
   const profiles = await profilesService.listByIds(ids);
   const byId = new Map(profiles.map((p) => [p.id, p]));
 
-  // Sign all paths in parallel.
-  const signed = await Promise.all(
-    rows.map(async (r) => {
-      try {
-        const { data } = await supabase.storage
-          .from(BUCKET)
-          .createSignedUrl(r.storage_path, SIGNED_URL_TTL);
-        return data?.signedUrl ?? null;
-      } catch {
-        return null;
-      }
-    }),
-  );
+  const paths = rows.map((r) => r.storage_path);
+  const signedByPath = new Map<string, string | null>();
+  const { data: signedData } = await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_TTL);
+  for (const item of signedData ?? []) {
+    signedByPath.set(item.path, item.signedUrl ?? null);
+  }
 
   return rows.map((r, i) => ({
     ...r,
@@ -97,31 +91,33 @@ const hydrateUploaders = async (
           avatar_url: byId.get(r.uploaded_by)!.avatar_url,
         }
       : null,
-    signed_url: signed[i],
+    signed_url: signedByPath.get(r.storage_path) ?? null,
   }));
 };
 
 export const mediaService = {
   /** Approved media for the album view. */
-  async listApproved(wasalId: string): Promise<MediaItemWithUploader[]> {
+  async listApproved(wasalId: string, pageSize = DEFAULT_PAGE_SIZE): Promise<MediaItemWithUploader[]> {
     const { data, error } = await supabase
       .from("media_items")
       .select("*")
       .eq("wasal_id", wasalId)
       .eq("status", "approved")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(pageSize);
     if (error) throw error;
     return hydrateUploaders((data ?? []) as MediaItem[]);
   },
 
   /** Pending queue for admins. */
-  async listPending(wasalId: string): Promise<MediaItemWithUploader[]> {
+  async listPending(wasalId: string, pageSize = DEFAULT_PAGE_SIZE): Promise<MediaItemWithUploader[]> {
     const { data, error } = await supabase
       .from("media_items")
       .select("*")
       .eq("wasal_id", wasalId)
       .eq("status", "pending")
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: true })
+      .limit(pageSize);
     if (error) throw error;
     return hydrateUploaders((data ?? []) as MediaItem[]);
   },
