@@ -39,6 +39,7 @@ export const MEDIA_LIMITS = {
 const BUCKET = "wasal-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
 const DEFAULT_PAGE_SIZE = 30;
+const HARD_CAP = 120;
 
 const detectKind = (file: File): MediaKind | null => {
   if ((MEDIA_LIMITS.allowedImageTypes as readonly string[]).includes(file.type)) return "image";
@@ -104,7 +105,7 @@ export const mediaService = {
       .eq("wasal_id", wasalId)
       .eq("status", "approved")
       .order("created_at", { ascending: false })
-      .limit(pageSize);
+      .limit(Math.min(pageSize, HARD_CAP));
     if (error) throw error;
     return hydrateUploaders((data ?? []) as MediaItem[]);
   },
@@ -117,7 +118,7 @@ export const mediaService = {
       .eq("wasal_id", wasalId)
       .eq("status", "pending")
       .order("created_at", { ascending: true })
-      .limit(pageSize);
+      .limit(Math.min(pageSize, HARD_CAP));
     if (error) throw error;
     return hydrateUploaders((data ?? []) as MediaItem[]);
   },
