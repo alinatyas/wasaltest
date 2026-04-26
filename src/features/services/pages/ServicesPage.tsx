@@ -209,6 +209,9 @@ const ServicesPage = () => {
           <div className="py-10 text-center">
             <p className="text-sm text-destructive">Couldn't load posts.</p>
             <p className="text-xs text-muted-foreground mt-2 break-words">{error}</p>
+            <button type="button" onClick={reload} className="mt-3 text-xs font-medium text-primary">
+              Retry
+            </button>
           </div>
         )}
 
