@@ -332,6 +332,7 @@ const AdminSection = ({
   onResolve,
   onNotifyNeighbor,
   onChange,
+  busyId,
 }: {
   wasalId: string;
   rows: WelfareStatusRow[];
@@ -342,6 +343,7 @@ const AdminSection = ({
   onResolve: (alertId: string) => void;
   onNotifyNeighbor: (row: WelfareStatusRow) => void;
   onChange: () => void;
+  busyId: string | null;
 }) => {
   const alerts = useMemo(() => rows.filter((r) => !!r.open_alert_id), [rows]);
   const fine = useMemo(() => rows.filter((r) => !r.open_alert_id), [rows]);
@@ -397,6 +399,7 @@ const AdminSection = ({
                 variant="outline"
                 className="rounded-xl text-xs"
                 onClick={() => onNotifyNeighbor(r)}
+                disabled={busyId === r.user_id}
               >
                 Notify Neighbor
               </Button>
@@ -407,6 +410,7 @@ const AdminSection = ({
                     variant="ghost"
                     className="rounded-xl text-xs"
                     onClick={() => onAcknowledge(r.open_alert_id!)}
+                    disabled={busyId === r.open_alert_id}
                   >
                     Acknowledge
                   </Button>
@@ -415,6 +419,7 @@ const AdminSection = ({
                     variant="ghost"
                     className="rounded-xl text-xs"
                     onClick={() => onResolve(r.open_alert_id!)}
+                    disabled={busyId === r.open_alert_id}
                   >
                     Resolve
                   </Button>
