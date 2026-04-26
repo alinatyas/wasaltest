@@ -15,26 +15,78 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
 import type { Profile } from "@/shared/types/database";
 
+type LocalGroupMessage = GroupMessage & { tempId?: string; pending?: boolean };
+
+const isGroupMessage = (value: unknown): value is GroupMessage => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.conversation_id === "string" &&
+    typeof row.sender_id === "string" &&
+    typeof row.body === "string" &&
+    typeof row.status === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const isGroupConversation = (value: unknown): value is GroupConversation => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && typeof row.wasal_id === "string" && typeof row.title === "string";
+};
+
+const mergeGroupMessage = (prev: LocalGroupMessage[], msg: GroupMessage) => {
+  const existing = prev.findIndex((m) => m.id === msg.id);
+  if (existing !== -1) {
+    const next = [...prev];
+    next[existing] = msg;
+    return next;
+  }
+
+  const optimistic = prev.findIndex(
+    (m) => m.pending && m.sender_id === msg.sender_id && m.body === msg.body && m.conversation_id === msg.conversation_id,
+  );
+  if (optimistic !== -1) {
+    const next = [...prev];
+    next[optimistic] = msg;
+    return next;
+  }
+
+  return [...prev, msg];
+};
+
 const GroupChatThread = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   const { wasal } = useActiveWasal();
   const [conv, setConv] = useState<GroupConversation | null>(null);
-  const [messages, setMessages] = useState<GroupMessage[]>([]);
+  const [messages, setMessages] = useState<LocalGroupMessage[]>([]);
   const [profiles, setProfiles] = useState<
     Map<string, Pick<Profile, "id" | "display_name" | "avatar_url">>
   >(new Map());
   const [isAdmin, setIsAdmin] = useState(false);
   const [input, setInput] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Initial load + admin check
   useEffect(() => {
     if (!id || !user) return;
     let cancelled = false;
     void (async () => {
+      try {
+      setLoadError(null);
       const c = await groupChatService.getById(id);
       if (cancelled) return;
       setConv(c);
@@ -48,6 +100,13 @@ const GroupChatThread = () => {
       setIsAdmin(!!mine && (mine.role === "main_admin" || mine.role === "deputy_admin"));
       const p = await groupChatService.senderProfiles(msgs.map((m) => m.sender_id));
       if (!cancelled) setProfiles(p);
+      } catch (e) {
+        if (!cancelled) {
+          const message = e instanceof Error ? e.message : "Couldn't load chat";
+          setLoadError(message);
+          toast({ title: "Couldn't load chat", description: message, variant: "destructive" });
+        }
+      }
     })();
     return () => {
       cancelled = true;
@@ -63,29 +122,39 @@ const GroupChatThread = () => {
         "postgres_changes",
         { event: "*", schema: "public", table: "group_messages", filter: `conversation_id=eq.${id}` },
         async (payload) => {
-          if (payload.eventType === "INSERT") {
-            const msg = payload.new as GroupMessage;
-            setMessages((prev) => [...prev, msg]);
-            if (!profiles.has(msg.sender_id)) {
+          if (payload.eventType === "INSERT" && isGroupMessage(payload.new)) {
+            const msg = payload.new;
+            setMessages((prev) => mergeGroupMessage(prev, msg));
+            let needsProfile = false;
+            setProfiles((prev) => {
+              needsProfile = !prev.has(msg.sender_id);
+              return prev;
+            });
+            if (needsProfile) {
               const p = await groupChatService.senderProfiles([msg.sender_id]);
-              setProfiles((prev) => new Map([...prev, ...p]));
+              if (isMountedRef.current) setProfiles((prev) => new Map([...prev, ...p]));
             }
-          } else if (payload.eventType === "UPDATE") {
-            const msg = payload.new as GroupMessage;
+          } else if (payload.eventType === "UPDATE" && isGroupMessage(payload.new)) {
+            const msg = payload.new;
             setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
+          } else if (payload.eventType === "DELETE" && isGroupMessage(payload.old)) {
+            const msg = payload.old;
+            setMessages((prev) => prev.filter((m) => m.id !== msg.id));
           }
         },
       )
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "group_conversations", filter: `id=eq.${id}` },
-        (payload) => setConv(payload.new as GroupConversation),
+        (payload) => {
+          if (isGroupConversation(payload.new)) setConv(payload.new);
+        },
       )
       .subscribe();
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [id, profiles]);
+  }, [id]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
