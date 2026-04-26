@@ -29,7 +29,6 @@ export interface MarketplaceListing {
   status: MarketplaceStatus;
   created_at: string;
   updated_at: string;
-  cross_post_to_feed: boolean;
 }
 
 export interface MarketplaceImage {
@@ -291,7 +290,6 @@ export const marketplaceService = {
     negotiable: boolean;
     description?: string | null;
     location_text?: string | null;
-    cross_post_to_feed?: boolean;
   }): Promise<MarketplaceListing> {
     // TODO(sql-batch): wire feed cross-posting through a schema-backed RPC/column once the SQL batch adds the final contract.
     const { data, error } = await supabase
@@ -326,7 +324,6 @@ export const marketplaceService = {
         | "negotiable"
         | "description"
         | "location_text"
-        | "cross_post_to_feed"
       >
     >,
   ): Promise<void> {
