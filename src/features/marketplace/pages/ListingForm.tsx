@@ -381,7 +381,9 @@ const ListingForm = () => {
             <label className="text-sm font-medium block mb-1.5">Ccy</label>
             <select
               value={currency}
-              onChange={(e) => setCurrency(e.target.value as MarketplaceCurrency)}
+              onChange={(e) => {
+                if (isMarketplaceCurrency(e.target.value)) setCurrency(e.target.value);
+              }}
               className="w-full h-12 rounded-xl border border-input bg-background px-3 text-sm"
             >
               {CURRENCIES.map((c) => (
