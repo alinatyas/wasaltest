@@ -1,6 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import type { Profile } from "@/shared/types/database";
-import { profileSchema, validateSupabaseRow } from "@/services/schemas/supabaseSchemas";
+import { validateProfile } from "@/services/schemas/supabaseSchemas";
 
 type MutableProfileFields = Pick<
   Profile,
@@ -13,7 +13,7 @@ export const profilesService = {
   async getById(id: string): Promise<Profile | null> {
     const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
     if (error) throw error;
-    return data ? validateSupabaseRow("Profile", profileSchema, data) : null;
+    return data ? validateProfile(data) : null;
   },
 
   async updateSelf(id: string, patch: ProfileUpdateInput): Promise<Profile> {
@@ -24,7 +24,7 @@ export const profilesService = {
       .select()
       .single();
     if (error) throw error;
-    return validateSupabaseRow("Profile", profileSchema, data);
+    return validateProfile(data);
   },
 
   async upsert(profile: Partial<Profile> & { id: string; display_name: string }): Promise<Profile> {
@@ -34,13 +34,13 @@ export const profilesService = {
       .select()
       .single();
     if (error) throw error;
-    return validateSupabaseRow("Profile", profileSchema, data);
+    return validateProfile(data);
   },
 
   async listByIds(ids: string[]): Promise<Profile[]> {
     if (ids.length === 0) return [];
     const { data, error } = await supabase.from("profiles").select("*").in("id", ids);
     if (error) throw error;
-    return (data ?? []).map((row) => validateSupabaseRow("Profile", profileSchema, row));
+    return (data ?? []).map(validateProfile);
   },
 };
