@@ -74,6 +74,14 @@ export const CATEGORY_LABELS: Record<MarketplaceCategory, string> = {
 
 const BUCKET = "marketplace-media";
 const SIGNED_URL_TTL = 60 * 60; // 1h
+const DEFAULT_PAGE_SIZE = 20;
+
+export interface MarketplacePageOptions {
+  category?: MarketplaceCategory;
+  status?: MarketplaceStatus;
+  before?: Pick<MarketplaceListing, "created_at" | "id">;
+  pageSize?: number;
+}
 
 // ---------- Helpers ---------------------------------------------------
 
@@ -91,6 +99,40 @@ const validateImage = (file: File) => {
   if (file.size > MARKETPLACE_LIMITS.imageMaxBytes) {
     throw new Error("Image too large. Max 10 MB.");
   }
+};
+
+const marketplaceError = (error: { message?: string } | null, fallback: string) => {
+  if (!error) return new Error(fallback);
+  if (error.message?.includes("Could not find") || error.message?.includes("schema cache")) {
+    return new Error("Marketplace is not ready in this environment yet.");
+  }
+  if (error.message?.includes("row-level security") || error.message?.includes("permission denied")) {
+    return new Error("You don't have permission to update this listing.");
+  }
+  return new Error(error.message || fallback);
+};
+
+const isMarketplaceListing = (value: unknown): value is MarketplaceListing => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.wasal_id === "string" &&
+    typeof row.seller_id === "string" &&
+    typeof row.title === "string" &&
+    typeof row.category === "string" &&
+    typeof row.price_cents === "number" &&
+    typeof row.currency === "string" &&
+    typeof row.negotiable === "boolean" &&
+    typeof row.status === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const isMarketplaceImage = (value: unknown): value is MarketplaceImage => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && typeof row.listing_id === "string" && typeof row.storage_path === "string" && typeof row.ord === "number";
 };
 
 const sign = async (path: string): Promise<string | null> => {
