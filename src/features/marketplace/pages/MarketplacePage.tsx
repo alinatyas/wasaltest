@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, ShoppingBag, Store } from "lucide-react";
 import { AppHeader, BottomNav } from "@/shared/components/layout";
@@ -12,6 +12,7 @@ import {
 import { ROUTES } from "@/shared/constants/routes";
 import { toast } from "@/hooks/use-toast";
 import ListingCard from "@/features/marketplace/components/ListingCard";
+import { supabase } from "@/lib/supabase";
 
 const ALL = "all" as const;
 type Filter = MarketplaceCategory | typeof ALL;
@@ -26,40 +27,96 @@ const CATEGORY_OPTIONS: Filter[] = [
   "other",
 ];
 
+const sortListings = (rows: ListingWithExtras[]) =>
+  [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+
+const isMarketplacePayload = (value: unknown): value is { id: string; category?: MarketplaceCategory; status?: string } => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string";
+};
+
 const MarketplacePage = () => {
   const navigate = useNavigate();
   const { wasal, loading: wasalLoading } = useActiveWasal();
   const [filter, setFilter] = useState<Filter>(ALL);
   const [listings, setListings] = useState<ListingWithExtras[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const loadListings = useCallback(async () => {
+    if (!wasal) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const rows = await marketplaceService.list(wasal.id, filter === ALL ? {} : { category: filter });
+      if (isMountedRef.current) setListings(rows);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't load marketplace";
+      if (isMountedRef.current) setError(message);
+      toast({ title: "Couldn't load marketplace", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, [filter, wasal]);
+
+  useEffect(() => {
+    void loadListings();
+  }, [loadListings]);
 
   useEffect(() => {
     if (!wasal) return;
     let cancelled = false;
-    setLoading(true);
-    marketplaceService
-      .list(wasal.id, filter === ALL ? {} : { category: filter })
-      .then((rows) => {
-        if (!cancelled) setListings(rows);
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          toast({
-            title: "Couldn't load marketplace",
-            description: (e as Error).message,
-            variant: "destructive",
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [wasal, filter]);
+    const channel = supabase
+      .channel(`marketplace:${wasal.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "marketplace_listings", filter: `wasal_id=eq.${wasal.id}` },
+        async (payload) => {
+          if (payload.eventType === "DELETE" && isMarketplacePayload(payload.old)) {
+            const oldRow = payload.old;
+            setListings((prev) => prev.filter((listing) => listing.id !== oldRow.id));
+            return;
+          }
+          if (!isMarketplacePayload(payload.new)) return;
+          const row = payload.new;
+          if (row.status === "deleted" || (filter !== ALL && row.category !== filter)) {
+            setListings((prev) => prev.filter((listing) => listing.id !== row.id));
+            return;
+          }
+          try {
+            const latest = await marketplaceService.getById(row.id);
+            if (cancelled || !latest || latest.status === "deleted" || (filter !== ALL && latest.category !== filter)) return;
+            const normalized: ListingWithExtras = {
+              ...latest,
+              seller: latest.seller,
+              cover_url: latest.images[0]?.signed_url ?? null,
+              image_count: latest.images.length,
+            };
+            setListings((prev) => {
+              const byId = new Map(prev.map((listing) => [listing.id, listing]));
+              byId.set(normalized.id, normalized);
+              return sortListings(Array.from(byId.values()));
+            });
+          } catch (e) {
+            const message = e instanceof Error ? e.message : "Couldn't update marketplace";
+            if (!cancelled) toast({ title: "Couldn't update marketplace", description: message, variant: "destructive" });
+          }
+        },
+      )
+      .subscribe();
+    return () => { cancelled = true; void supabase.removeChannel(channel); };
+  }, [filter, wasal]);
 
-  const isEmpty = useMemo(() => !loading && listings.length === 0, [loading, listings]);
+  const isEmpty = useMemo(() => !loading && !error && listings.length === 0, [error, loading, listings]);
 
   if (!wasalLoading && !wasal) {
     return (
