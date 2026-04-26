@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { DirectMessage, Profile } from "@/shared/types/database";
+import type { MarketplaceListing } from "@/services/marketplace";
 
 export class SupabaseValidationError extends Error {
   constructor(entity: string) {
@@ -60,3 +62,9 @@ export const validateSupabaseRow = <T>(entity: string, schema: z.ZodType<T>, val
   if (!parsed.success) throw new SupabaseValidationError(entity);
   return parsed.data;
 };
+
+export const validateProfile = (value: unknown): Profile => validateSupabaseRow("Profile", profileSchema, value) as Profile;
+export const validateDirectMessage = (value: unknown): DirectMessage =>
+  validateSupabaseRow("Direct message", directMessageSchema, value) as DirectMessage;
+export const validateMarketplaceListing = (value: unknown): MarketplaceListing =>
+  validateSupabaseRow("Marketplace listing", marketplaceListingSchema, value) as MarketplaceListing;
