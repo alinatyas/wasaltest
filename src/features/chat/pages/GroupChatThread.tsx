@@ -86,20 +86,20 @@ const GroupChatThread = () => {
     let cancelled = false;
     void (async () => {
       try {
-      setLoadError(null);
-      const c = await groupChatService.getById(id);
-      if (cancelled) return;
-      setConv(c);
-      if (!c) return;
-      const [msgs, mine] = await Promise.all([
-        groupChatService.listMessages(id),
-        membershipsService.getMyMembership(c.wasal_id, user.id),
-      ]);
-      if (cancelled) return;
-      setMessages(msgs);
-      setIsAdmin(!!mine && (mine.role === "main_admin" || mine.role === "deputy_admin"));
-      const p = await groupChatService.senderProfiles(msgs.map((m) => m.sender_id));
-      if (!cancelled) setProfiles(p);
+        setLoadError(null);
+        const c = await groupChatService.getById(id);
+        if (cancelled) return;
+        setConv(c);
+        if (!c) return;
+        const [msgs, mine] = await Promise.all([
+          groupChatService.listMessages(id),
+          membershipsService.getMyMembership(c.wasal_id, user.id),
+        ]);
+        if (cancelled) return;
+        setMessages(msgs);
+        setIsAdmin(!!mine && (mine.role === "main_admin" || mine.role === "deputy_admin"));
+        const p = await groupChatService.senderProfiles(msgs.map((m) => m.sender_id));
+        if (!cancelled) setProfiles(p);
       } catch (e) {
         if (!cancelled) {
           const message = e instanceof Error ? e.message : "Couldn't load chat";
@@ -191,7 +191,8 @@ const GroupChatThread = () => {
       if (!isMountedRef.current) return;
       setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
       setInput(text);
-      toast({ title: "Couldn't send", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Couldn't send message";
+      toast({ title: "Couldn't send", description: message, variant: "destructive" });
     }
   };
 
