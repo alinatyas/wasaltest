@@ -5,26 +5,91 @@ import { AppHeader } from "@/shared/components/layout";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { messagesService } from "@/services/messages";
 import { supabase } from "@/lib/supabase";
+import { toast } from "@/hooks/use-toast";
 import type { DirectMessage } from "@/shared/types/database";
+
+type LocalDirectMessage = DirectMessage & { tempId?: string; pending?: boolean };
+
+const isDirectMessage = (value: unknown): value is DirectMessage => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.conversation_id === "string" &&
+    typeof row.sender_id === "string" &&
+    typeof row.body === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
+const mergeDirectMessage = (prev: LocalDirectMessage[], msg: DirectMessage) => {
+  const existing = prev.findIndex((m) => m.id === msg.id);
+  if (existing !== -1) {
+    const next = [...prev];
+    next[existing] = msg;
+    return next;
+  }
+
+  const optimistic = prev.findIndex(
+    (m) => m.pending && m.sender_id === msg.sender_id && m.body === msg.body && m.conversation_id === msg.conversation_id,
+  );
+  if (optimistic !== -1) {
+    const next = [...prev];
+    next[optimistic] = msg;
+    return next;
+  }
+
+  return [...prev, msg];
+};
 
 const ChatThread = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [messages, setMessages] = useState<LocalDirectMessage[]>([]);
   const [input, setInput] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Load + realtime
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    messagesService.listMessages(id).then((rows) => { if (!cancelled) setMessages(rows); });
+    const loadMessages = async () => {
+      try {
+        setLoadError(null);
+        const rows = await messagesService.listMessages(id);
+        if (!cancelled) setMessages(rows);
+      } catch (error) {
+        if (!cancelled) {
+          const message = error instanceof Error ? error.message : "Couldn't load messages";
+          setLoadError(message);
+          toast({ title: "Couldn't load messages", description: message, variant: "destructive" });
+        }
+      }
+    };
+    void loadMessages();
 
     const channel = supabase
-      .channel(`dm:${id}`)
+      .channel(`chat:${id}`)
       .on("postgres_changes",
-        { event: "INSERT", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${id}` },
-        (payload) => setMessages((prev) => [...prev, payload.new as DirectMessage]),
+        { event: "*", schema: "public", table: "direct_messages", filter: `conversation_id=eq.${id}` },
+        (payload) => {
+          if (payload.eventType === "INSERT" && isDirectMessage(payload.new)) {
+            setMessages((prev) => mergeDirectMessage(prev, payload.new));
+          } else if (payload.eventType === "UPDATE" && isDirectMessage(payload.new)) {
+            setMessages((prev) => prev.map((m) => (m.id === payload.new.id ? payload.new : m)));
+          } else if (payload.eventType === "DELETE" && isDirectMessage(payload.old)) {
+            setMessages((prev) => prev.filter((m) => m.id !== payload.old.id));
+          }
+        },
       )
       .subscribe();
     return () => { cancelled = true; void supabase.removeChannel(channel); };
@@ -37,11 +102,28 @@ const ChatThread = () => {
   const send = async () => {
     const text = input.trim();
     if (!text || !id || !user) return;
+    const tempId = `temp:${crypto.randomUUID()}`;
+    const optimistic: LocalDirectMessage = {
+      id: tempId,
+      tempId,
+      pending: true,
+      conversation_id: id,
+      sender_id: user.id,
+      body: text,
+      created_at: new Date().toISOString(),
+    };
     setInput("");
+    setMessages((prev) => mergeDirectMessage(prev, optimistic));
     try {
-      await messagesService.send(id, user.id, text);
-    } catch {
+      const sent = await messagesService.send(id, user.id, text);
+      if (!isMountedRef.current) return;
+      setMessages((prev) => mergeDirectMessage(prev, sent));
+    } catch (error) {
+      if (!isMountedRef.current) return;
+      setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
       setInput(text);
+      const message = error instanceof Error ? error.message : "Couldn't send message";
+      toast({ title: "Couldn't send", description: message, variant: "destructive" });
     }
   };
 
@@ -55,6 +137,14 @@ const ChatThread = () => {
         </p>
       </div>
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2 scrollbar-hide">
+        {loadError && (
+          <div className="py-8 text-center">
+            <p className="text-xs text-destructive">Couldn't load messages</p>
+            <button type="button" onClick={() => window.location.reload()} className="mt-2 text-xs font-medium text-primary">
+              Retry
+            </button>
+          </div>
+        )}
         {messages.map((m) => {
           const mine = m.sender_id === user?.id;
           return (
