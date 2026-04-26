@@ -312,7 +312,8 @@ export const marketplaceService = {
     const listing = validateMarketplaceListing(data);
 
     try {
-      await supabase.rpc("cross_post_to_feed", { p_listing_id: listing.id });
+      const { error: crossPostError } = await supabase.rpc("cross_post_to_feed", { p_listing_id: listing.id });
+      if (crossPostError) throw crossPostError;
     } catch {
       // Cross-posting is best-effort; listing creation should still succeed.
     }
