@@ -185,9 +185,9 @@ const ListingForm = () => {
   const handleSubmit = async () => {
     if (!canSubmit || !user || !wasal || !category || priceCents === null) return;
     setSubmitting(true);
+    const uploadedImages: MarketplaceImage[] = [];
     try {
       let listingId: string;
-      const uploadedImages: MarketplaceImage[] = [];
 
       if (isEditMode && editId) {
         await marketplaceService.update(editId, {
@@ -238,6 +238,7 @@ const ListingForm = () => {
     } catch (e) {
       // Best-effort cleanup for images uploaded before a later submit step failed.
       // Existing edit images are only removed through the explicit remove action.
+      await Promise.all(uploadedImages.map((image) => marketplaceService.removeImage(image).catch(() => undefined)));
       const message = e instanceof Error ? e.message : "Couldn't save listing";
       toast({
         title: "Couldn't save listing",
