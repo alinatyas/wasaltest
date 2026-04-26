@@ -246,8 +246,8 @@ export const marketplaceService = {
       .eq("seller_id", sellerId)
       .neq("status", "deleted")
       .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []) as MarketplaceListing[];
+    if (error) throw marketplaceError(error, "Couldn't load your listings.");
+    return (data ?? []).filter(isMarketplaceListing);
   },
 
   /** Full detail incl. all images (signed URLs) and full seller profile. */
@@ -257,9 +257,10 @@ export const marketplaceService = {
       .select("*")
       .eq("id", id)
       .maybeSingle();
-    if (error) throw error;
+    if (error) throw marketplaceError(error, "Couldn't load listing.");
     if (!data) return null;
-    const listing = data as MarketplaceListing;
+    if (!isMarketplaceListing(data)) throw new Error("Listing data was incomplete.");
+    const listing = data;
 
     const [seller, imagesRes] = await Promise.all([
       profilesService.getById(listing.seller_id),
@@ -270,8 +271,8 @@ export const marketplaceService = {
         .order("ord", { ascending: true }),
     ]);
 
-    if (imagesRes.error) throw imagesRes.error;
-    const rawImages = (imagesRes.data ?? []) as MarketplaceImage[];
+    if (imagesRes.error) throw marketplaceError(imagesRes.error, "Couldn't load listing images.");
+    const rawImages = (imagesRes.data ?? []).filter(isMarketplaceImage);
     const images: MarketplaceImageWithUrl[] = await Promise.all(
       rawImages.map(async (img) => ({ ...img, signed_url: await sign(img.storage_path) })),
     );
