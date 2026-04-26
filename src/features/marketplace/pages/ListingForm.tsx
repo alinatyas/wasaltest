@@ -218,13 +218,14 @@ const ListingForm = () => {
       // Upload pending images sequentially to keep `ord` correct
       const startOrd = existingImages.length;
       for (let i = 0; i < pendingImages.length; i += 1) {
-        await marketplaceService.uploadImage({
+        const uploaded = await marketplaceService.uploadImage({
           wasalId: wasal.id,
           sellerId: user.id,
           listingId,
           file: pendingImages[i].file,
           ord: startOrd + i,
         });
+        uploadedImages.push(uploaded);
       }
 
       // TODO(sql-batch): implement marketplace-to-feed cross-posting through the final SQL-backed contract.
@@ -235,6 +236,8 @@ const ListingForm = () => {
       });
       navigate(toMarketplaceDetail(listingId));
     } catch (e) {
+      // Best-effort cleanup for images uploaded before a later submit step failed.
+      // Existing edit images are only removed through the explicit remove action.
       const message = e instanceof Error ? e.message : "Couldn't save listing";
       toast({
         title: "Couldn't save listing",
