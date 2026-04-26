@@ -1,6 +1,4 @@
 import { z } from "zod";
-import type { DirectMessage, Profile } from "@/shared/types/database";
-import type { MarketplaceListing } from "@/services/marketplace";
 
 export class SupabaseValidationError extends Error {
   constructor(entity: string) {
@@ -9,7 +7,7 @@ export class SupabaseValidationError extends Error {
   }
 }
 
-export const profileSchema: z.ZodType<Profile> = z.object({
+export const profileSchema = z.object({
   id: z.string(),
   display_name: z.string(),
   account_type: z.enum(["individual", "family"]),
@@ -27,21 +25,21 @@ export const profileSchema: z.ZodType<Profile> = z.object({
   is_avatar_visible: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
-});
+}).required();
 
-export const directMessageSchema: z.ZodType<DirectMessage> = z.object({
+export const directMessageSchema = z.object({
   id: z.string(),
   conversation_id: z.string(),
   sender_id: z.string(),
   body: z.string(),
   created_at: z.string(),
-});
+}).required();
 
 export const activeMembershipSchema = z.object({
   status: z.enum(["pending", "approved", "declined", "removed"]),
 });
 
-export const marketplaceListingSchema: z.ZodType<MarketplaceListing> = z.object({
+export const marketplaceListingSchema = z.object({
   id: z.string(),
   wasal_id: z.string(),
   seller_id: z.string(),
@@ -55,7 +53,7 @@ export const marketplaceListingSchema: z.ZodType<MarketplaceListing> = z.object(
   status: z.enum(["active", "sold", "deleted"]),
   created_at: z.string(),
   updated_at: z.string(),
-});
+}).required();
 
 export const validateSupabaseRow = <T>(entity: string, schema: z.ZodType<T>, value: unknown): T => {
   const parsed = schema.safeParse(value);
