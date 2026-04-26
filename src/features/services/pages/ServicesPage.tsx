@@ -122,9 +122,10 @@ const ServicesPage = () => {
       }
       navigate(toChatThread(convId));
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't open chat";
       toast({
         title: "Couldn't open chat",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
@@ -140,9 +141,10 @@ const ServicesPage = () => {
       await reload();
       toast({ title: "Marked as fulfilled" });
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't update post";
       toast({
         title: "Couldn't update post",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
@@ -159,13 +161,14 @@ const ServicesPage = () => {
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
       toast({ title: "Post deleted" });
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't delete";
       toast({
         title: "Couldn't delete",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setActingId(null);
+      if (isMountedRef.current) setActingId(null);
     }
   };
 
