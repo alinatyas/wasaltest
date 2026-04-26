@@ -166,20 +166,25 @@ export const marketplaceService = {
    */
   async list(
     wasalId: string,
-    opts: { category?: MarketplaceCategory; status?: MarketplaceStatus } = {},
+    opts: MarketplacePageOptions = {},
   ): Promise<ListingWithExtras[]> {
     let q = supabase
       .from("marketplace_listings")
       .select("*")
       .eq("wasal_id", wasalId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(opts.pageSize ?? DEFAULT_PAGE_SIZE);
 
     q = q.eq("status", opts.status ?? "active");
     if (opts.category) q = q.eq("category", opts.category);
+    if (opts.before) {
+      q = q.or(`created_at.lt.${opts.before.created_at},and(created_at.eq.${opts.before.created_at},id.lt.${opts.before.id})`);
+    }
 
     const { data, error } = await q;
-    if (error) throw error;
-    const rows = (data ?? []) as MarketplaceListing[];
+    if (error) throw marketplaceError(error, "Couldn't load marketplace listings.");
+    const rows = (data ?? []).filter(isMarketplaceListing);
     if (rows.length === 0) return [];
 
     // Sellers
@@ -190,15 +195,16 @@ export const marketplaceService = {
     // Images for these listings (only first per listing needed for the card,
     // but we fetch all and pick lowest `ord` to keep one round-trip).
     const ids = rows.map((r) => r.id);
-    const { data: imgs } = await supabase
+    const { data: imgs, error: imgError } = await supabase
       .from("marketplace_images")
       .select("*")
       .in("listing_id", ids)
       .order("ord", { ascending: true });
+    if (imgError) throw marketplaceError(imgError, "Couldn't load listing images.");
 
     const firstByListing = new Map<string, MarketplaceImage>();
     const countByListing = new Map<string, number>();
-    for (const img of (imgs ?? []) as MarketplaceImage[]) {
+    for (const img of (imgs ?? []).filter(isMarketplaceImage)) {
       countByListing.set(img.listing_id, (countByListing.get(img.listing_id) ?? 0) + 1);
       if (!firstByListing.has(img.listing_id)) firstByListing.set(img.listing_id, img);
     }
