@@ -38,6 +38,7 @@ const WelfarePage = () => {
   const [adminLoading, setAdminLoading] = useState(false);
   const [members, setMembers] = useState<MemberWithProfile[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -170,6 +171,8 @@ const WelfarePage = () => {
 
   const acknowledge = async (alertId: string) => {
     if (!user) return;
+    if (actionBusyId) return;
+    setActionBusyId(alertId);
     try {
       await welfareService.setAlertStatus(alertId, "acknowledged");
       await welfareService.logAction(alertId, user.id, "acknowledged");
@@ -177,11 +180,15 @@ const WelfarePage = () => {
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed";
       toast({ title: "Failed", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
   const resolve = async (alertId: string) => {
     if (!user) return;
+    if (actionBusyId) return;
+    setActionBusyId(alertId);
     try {
       await welfareService.setAlertStatus(alertId, "resolved");
       await welfareService.logAction(alertId, user.id, "resolved");
@@ -189,6 +196,8 @@ const WelfarePage = () => {
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed";
       toast({ title: "Failed", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
@@ -202,6 +211,8 @@ const WelfarePage = () => {
       });
       return;
     }
+    if (actionBusyId) return;
+    setActionBusyId(row.user_id);
     try {
       const convId = await messagesService.openConversation(wasal.id, row.nearest_neighbor_user_id);
       await messagesService.send(
@@ -216,6 +227,8 @@ const WelfarePage = () => {
     } catch (e) {
       const message = e instanceof Error ? e.message : "Couldn't notify neighbor";
       toast({ title: "Couldn't notify neighbor", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
@@ -243,6 +256,7 @@ const WelfarePage = () => {
             onResolve={resolve}
             onNotifyNeighbor={notifyNeighbor}
             onChange={loadEverything}
+            busyId={actionBusyId}
           />
         )}
       </div>
