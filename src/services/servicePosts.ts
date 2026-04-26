@@ -36,16 +36,20 @@ export interface ServicePostInput {
   location_note?: string | null;
 }
 
+const DEFAULT_PAGE_SIZE = 30;
+const HARD_CAP = 120;
+
 export const servicePostsService = {
   async list(
     wasalId: string,
-    opts: { type?: ServicePostType; status?: ServicePostStatus } = {},
+    opts: { type?: ServicePostType; status?: ServicePostStatus; pageSize?: number } = {},
   ): Promise<ServicePostWithAuthor[]> {
     let q = supabase
       .from("service_posts")
       .select("*")
       .eq("wasal_id", wasalId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(Math.min(opts.pageSize ?? DEFAULT_PAGE_SIZE, HARD_CAP));
     if (opts.type) q = q.eq("type", opts.type);
     if (opts.status) q = q.eq("status", opts.status);
 
