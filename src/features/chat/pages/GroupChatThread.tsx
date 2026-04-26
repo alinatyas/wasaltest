@@ -168,10 +168,28 @@ const GroupChatThread = () => {
   const send = async () => {
     const text = input.trim();
     if (!text || !id || !user || !canSend) return;
+    const tempId = `temp:${crypto.randomUUID()}`;
+    const optimistic: LocalGroupMessage = {
+      id: tempId,
+      tempId,
+      pending: true,
+      conversation_id: id,
+      sender_id: user.id,
+      body: text,
+      status: "visible",
+      deleted_by: null,
+      deleted_at: null,
+      created_at: new Date().toISOString(),
+    };
     setInput("");
+    setMessages((prev) => mergeGroupMessage(prev, optimistic));
     try {
-      await groupChatService.send(id, user.id, text);
+      const sent = await groupChatService.send(id, user.id, text);
+      if (!isMountedRef.current) return;
+      setMessages((prev) => mergeGroupMessage(prev, sent));
     } catch (e) {
+      if (!isMountedRef.current) return;
+      setMessages((prev) => prev.filter((m) => m.tempId !== tempId));
       setInput(text);
       toast({ title: "Couldn't send", description: (e as Error).message, variant: "destructive" });
     }
@@ -223,7 +241,18 @@ const GroupChatThread = () => {
     return (
       <div className="flex flex-col h-full bg-background">
         <AppHeader title="Group Chat" showBack />
-        <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 px-8 text-center text-sm text-muted-foreground">
+          {loadError ? (
+            <>
+              <p className="text-destructive">Couldn't load chat</p>
+              <button type="button" onClick={() => window.location.reload()} className="text-xs font-medium text-primary">
+                Retry
+              </button>
+            </>
+          ) : (
+            "Loading…"
+          )}
+        </div>
       </div>
     );
   }
