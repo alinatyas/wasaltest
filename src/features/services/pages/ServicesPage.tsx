@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Plus,
@@ -65,21 +65,33 @@ const ServicesPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
 
-  const reload = async () => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const reload = useCallback(async () => {
     if (!wasal) return;
     setLoading(true);
     setError(null);
     try {
       const rows = await servicePostsService.list(wasal.id);
-      setPosts(rows);
+      if (isMountedRef.current) setPosts(rows);
     } catch (e) {
-      setError((e as Error).message || "Couldn't load posts.");
-      setPosts([]);
+      if (isMountedRef.current) {
+        const message = e instanceof Error ? e.message : "Couldn't load posts.";
+        setError(message);
+        setPosts([]);
+        toast({ title: "Couldn't load posts", description: message, variant: "destructive" });
+      }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
-  };
+  }, [toast, wasal]);
 
   useEffect(() => {
     if (!wasal) {
@@ -87,22 +99,8 @@ const ServicesPage = () => {
       setLoading(false);
       return;
     }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    servicePostsService
-      .list(wasal.id)
-      .then((rows) => {
-        if (!cancelled) setPosts(rows);
-      })
-      .catch((e: Error) => {
-        if (!cancelled) setError(e.message || "Couldn't load posts.");
-      })
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [wasal]);
+    void reload();
+  }, [wasal, reload]);
 
   const filtered = useMemo(() => {
     if (filter === "all") return posts;
@@ -112,6 +110,7 @@ const ServicesPage = () => {
   const handleRespond = async (post: ServicePostWithAuthor) => {
     if (!wasal || !user || !post.author) return;
     if (post.author.id === user.id) return;
+    if (actingId) return;
     setActingId(post.id);
     try {
       const convId = await messagesService.openConversation(wasal.id, post.author.id);
@@ -123,34 +122,38 @@ const ServicesPage = () => {
       }
       navigate(toChatThread(convId));
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't open chat";
       toast({
         title: "Couldn't open chat",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setActingId(null);
+      if (isMountedRef.current) setActingId(null);
     }
   };
 
   const handleFulfill = async (post: ServicePostWithAuthor) => {
+    if (actingId) return;
     setActingId(post.id);
     try {
       await servicePostsService.setStatus(post.id, "fulfilled");
       await reload();
       toast({ title: "Marked as fulfilled" });
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't update post";
       toast({
         title: "Couldn't update post",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setActingId(null);
+      if (isMountedRef.current) setActingId(null);
     }
   };
 
   const handleDelete = async (post: ServicePostWithAuthor) => {
+    if (actingId) return;
     if (!confirm("Delete this post?")) return;
     setActingId(post.id);
     try {
@@ -158,13 +161,14 @@ const ServicesPage = () => {
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
       toast({ title: "Post deleted" });
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't delete";
       toast({
         title: "Couldn't delete",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setActingId(null);
+      if (isMountedRef.current) setActingId(null);
     }
   };
 
@@ -208,6 +212,9 @@ const ServicesPage = () => {
           <div className="py-10 text-center">
             <p className="text-sm text-destructive">Couldn't load posts.</p>
             <p className="text-xs text-muted-foreground mt-2 break-words">{error}</p>
+            <button type="button" onClick={reload} className="mt-3 text-xs font-medium text-primary">
+              Retry
+            </button>
           </div>
         )}
 

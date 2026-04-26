@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Check, X, Loader2, Trash2, Play } from "lucide-react";
 import { AppHeader } from "@/shared/components/layout";
 import { Switch } from "@/components/ui/switch";
@@ -22,27 +22,50 @@ const MediaModeration = () => {
   const [preapproval, setPreapproval] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!wasal) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const [list, pre] = await Promise.all([
         mediaService.listPending(wasal.id),
         mediaService.getPreapproval(wasal.id),
       ]);
+      if (!isMountedRef.current) return;
       setPending(list);
       setPreapproval(pre);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't load media queue";
+      if (isMountedRef.current) setLoadError(message);
+      toast({ title: "Couldn't load media queue", description: message, variant: "destructive" });
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
   }, [wasal]);
 
   useEffect(() => {
     if (!wasal || !user) return;
-    void membershipsService.getMyMembership(wasal.id, user.id).then((m) => {
-      setAllowed(m?.role === "main_admin" || m?.role === "deputy_admin");
-    });
+    let cancelled = false;
+    void membershipsService.getMyMembership(wasal.id, user.id)
+      .then((m) => {
+        if (!cancelled) setAllowed(m?.role === "main_admin" || m?.role === "deputy_admin");
+      })
+      .catch((e: unknown) => {
+        const message = e instanceof Error ? e.message : "Couldn't verify admin access";
+        toast({ title: "Couldn't verify admin access", description: message, variant: "destructive" });
+        if (!cancelled) setAllowed(false);
+      });
+    return () => { cancelled = true; };
   }, [wasal, user]);
 
   useEffect(() => {
@@ -51,7 +74,9 @@ const MediaModeration = () => {
 
   const togglePreapproval = async (next: boolean) => {
     if (!wasal) return;
+    if (busyId) return;
     setPreapproval(next);
+    setBusyId("preapproval");
     try {
       await mediaService.setPreapproval(wasal.id, next);
       toast({
@@ -62,33 +87,40 @@ const MediaModeration = () => {
       });
     } catch (e) {
       setPreapproval(!next);
-      toast({ title: "Couldn't update setting", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Couldn't update setting";
+      toast({ title: "Couldn't update setting", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setBusyId(null);
     }
   };
 
   const decide = async (item: MediaItemWithUploader, status: "approved" | "rejected") => {
+    if (busyId) return;
     setBusyId(item.id);
     try {
       await mediaService.setStatus(item.id, status);
       toast({ title: status === "approved" ? "Approved" : "Rejected" });
       await refresh();
     } catch (e) {
-      toast({ title: "Action failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Action failed";
+      toast({ title: "Action failed", description: message, variant: "destructive" });
     } finally {
-      setBusyId(null);
+      if (isMountedRef.current) setBusyId(null);
     }
   };
 
   const remove = async (item: MediaItemWithUploader) => {
     if (!confirm("Delete this media item permanently?")) return;
+    if (busyId) return;
     setBusyId(item.id);
     try {
       await mediaService.remove(item);
       await refresh();
     } catch (e) {
-      toast({ title: "Delete failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Delete failed";
+      toast({ title: "Delete failed", description: message, variant: "destructive" });
     } finally {
-      setBusyId(null);
+      if (isMountedRef.current) setBusyId(null);
     }
   };
 
@@ -118,13 +150,22 @@ const MediaModeration = () => {
           <Switch checked={preapproval} onCheckedChange={togglePreapproval} />
         </div>
 
+        {!loading && loadError && (
+          <div className="py-8 text-center">
+            <p className="text-xs text-destructive">Couldn't load media queue.</p>
+            <button type="button" onClick={() => void refresh()} className="mt-2 text-xs font-medium text-primary">
+              Retry
+            </button>
+          </div>
+        )}
+
         {loading && (
           <div className="py-10 flex items-center justify-center text-xs text-muted-foreground">
             <Loader2 size={16} className="animate-spin mr-2" /> Loading queue…
           </div>
         )}
 
-        {!loading && pending.length === 0 && (
+        {!loading && !loadError && pending.length === 0 && (
           <p className="text-xs text-muted-foreground py-8 text-center">No pending media.</p>
         )}
 

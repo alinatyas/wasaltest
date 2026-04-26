@@ -26,36 +26,64 @@ const MediaPage = () => {
   const [uploading, setUploading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [preapproval, setPreapproval] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+  const signedUrlCacheRef = useRef<Map<string, string | null>>(new Map());
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!wasal || !user) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const [approved, mine, pre] = await Promise.all([
         mediaService.listApproved(wasal.id),
         mediaService.listMine(wasal.id, user.id),
         mediaService.getPreapproval(wasal.id),
       ]);
-      setItems(approved);
+      if (!isMountedRef.current) return;
+      const withCachedUrls = approved.map((item) => {
+        if (signedUrlCacheRef.current.has(item.storage_path)) {
+          return { ...item, signed_url: signedUrlCacheRef.current.get(item.storage_path) ?? null };
+        }
+        signedUrlCacheRef.current.set(item.storage_path, item.signed_url);
+        return item;
+      });
+      setItems(withCachedUrls);
       setMyPending(mine.filter((m) => m.status === "pending"));
       setPreapproval(pre);
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't load media";
+      if (isMountedRef.current) setLoadError(message);
       toast({
         title: "Couldn't load media",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
   }, [wasal, user]);
 
   useEffect(() => {
     if (!wasal || !user) return;
     void refresh();
-    void membershipsService.getMyMembership(wasal.id, user.id).then((m) => {
-      setIsAdmin(m?.role === "main_admin" || m?.role === "deputy_admin");
-    });
+    let cancelled = false;
+    void membershipsService.getMyMembership(wasal.id, user.id)
+      .then((m) => {
+        if (!cancelled) setIsAdmin(m?.role === "main_admin" || m?.role === "deputy_admin");
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "Couldn't verify media permissions";
+        toast({ title: "Couldn't verify media permissions", description: message, variant: "destructive" });
+      });
+    return () => { cancelled = true; };
   }, [wasal, user, refresh]);
 
   const onPickFile = () => fileInputRef.current?.click();
@@ -64,6 +92,7 @@ const MediaPage = () => {
     const file = e.target.files?.[0];
     e.target.value = ""; // allow re-selecting the same file
     if (!file || !wasal || !user) return;
+    if (uploading) return;
 
     setUploading(true);
     try {
@@ -76,13 +105,14 @@ const MediaPage = () => {
       });
       await refresh();
     } catch (err) {
+      const message = err instanceof Error ? err.message : "Upload failed";
       toast({
         title: "Upload failed",
-        description: (err as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setUploading(false);
+      if (isMountedRef.current) setUploading(false);
     }
   };
 
@@ -92,7 +122,8 @@ const MediaPage = () => {
       await mediaService.remove(item);
       await refresh();
     } catch (e) {
-      toast({ title: "Delete failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Delete failed";
+      toast({ title: "Delete failed", description: message, variant: "destructive" });
     }
   };
 
@@ -150,7 +181,16 @@ const MediaPage = () => {
 
         {!loading && items.length === 0 && (
           <div className="py-12 text-center text-xs text-muted-foreground">
-            No media yet. Tap <Upload size={12} className="inline mx-1" /> to share the first photo.
+            {loadError ? (
+              <>
+                <p className="text-destructive">Couldn't load media.</p>
+                <button type="button" onClick={() => void refresh()} className="mt-2 text-primary font-medium">
+                  Retry
+                </button>
+              </>
+            ) : (
+              <>No media yet. Tap <Upload size={12} className="inline mx-1" /> to share the first photo.</>
+            )}
           </div>
         )}
 

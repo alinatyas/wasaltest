@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,14 @@ const CreateService = () => {
   const [locationNote, setLocationNote] = useState("");
   const [urgency, setUrgency] = useState<typeof URGENCY[number]>("normal");
   const [submitting, setSubmitting] = useState(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const canSubmit = !!type && title.trim().length > 0 && !!wasal && !!user && !submitting;
 
@@ -52,13 +60,14 @@ const CreateService = () => {
       toast({ title: "Post created" });
       navigate(ROUTES.services);
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Couldn't create post";
       toast({
         title: "Couldn't create post",
-        description: (e as Error).message,
+        description: message,
         variant: "destructive",
       });
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current) setSubmitting(false);
     }
   };
 

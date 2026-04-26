@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Heart, AlertTriangle, MessageCircle, UserCog, Check, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,15 +37,27 @@ const WelfarePage = () => {
   const [statusRows, setStatusRows] = useState<WelfareStatusRow[]>([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [members, setMembers] = useState<MemberWithProfile[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadEverything = useCallback(async () => {
     if (!wasal || !user) return;
 
     // Resolve admin role
     setResolvingRole(true);
+    setLoadError(null);
     try {
       const m = await membershipsService.getMyMembership(wasal.id, user.id);
       const admin = !!m && m.status === "approved" && (m.role === "main_admin" || m.role === "deputy_admin");
+      if (!isMountedRef.current) return;
       setIsAdmin(admin);
 
       // Member-side data (always)
@@ -53,6 +65,7 @@ const WelfarePage = () => {
         welfareService.getMyProfile(wasal.id, user.id),
         welfareService.getLastCheckin(wasal.id, user.id),
       ]);
+      if (!isMountedRef.current) return;
       setMyProfile(prof);
       setMyLastCheckin(last);
 
@@ -68,14 +81,22 @@ const WelfarePage = () => {
           welfareService.getWelfareStatus(wasal.id),
           membershipsService.listApprovedMembers(wasal.id, user.id),
         ]);
+        if (!isMountedRef.current) return;
         setStatusRows(rows);
         setMembers(mem);
         setAdminLoading(false);
       }
     } catch (e) {
-      toast({ title: "Couldn't load welfare data", description: (e as Error).message, variant: "destructive" });
+      if (isMountedRef.current) {
+        const message = e instanceof Error ? e.message : "Couldn't load welfare data";
+        setLoadError(message);
+        toast({ title: "Couldn't load welfare data", description: message, variant: "destructive" });
+      }
     } finally {
-      setResolvingRole(false);
+      if (isMountedRef.current) {
+        setResolvingRole(false);
+        setAdminLoading(false);
+      }
     }
   }, [wasal, user]);
 
@@ -103,19 +124,37 @@ const WelfarePage = () => {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <AppHeader title="Welfare Check" showBack />
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 px-8 text-center text-sm text-muted-foreground">
+          <p className="text-destructive">Couldn't load welfare data.</p>
+          <p className="text-xs break-words">{loadError}</p>
+          <button type="button" onClick={() => void loadEverything()} className="text-xs font-medium text-primary">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const handleCheckIn = async () => {
     if (!user || !wasal) return;
+    if (checkingIn) return;
     setCheckingIn(true);
     try {
       const row = await welfareService.checkInImOk(wasal.id, user.id);
+      if (!isMountedRef.current) return;
       setMyLastCheckin(row);
       toast({ title: "Checked in", description: "Your community knows you're OK today." });
       // Re-sync admin view if applicable so resolved alerts disappear.
       if (isAdmin) await loadEverything();
     } catch (e) {
-      toast({ title: "Check-in failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Check-in failed";
+      toast({ title: "Check-in failed", description: message, variant: "destructive" });
     } finally {
-      setCheckingIn(false);
+      if (isMountedRef.current) setCheckingIn(false);
     }
   };
 
@@ -125,29 +164,40 @@ const WelfarePage = () => {
       const convId = await messagesService.openConversation(wasal.id, otherUserId);
       navigate(toChatThread(convId));
     } catch (e) {
-      toast({ title: "Couldn't open chat", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Couldn't open chat";
+      toast({ title: "Couldn't open chat", description: message, variant: "destructive" });
     }
   };
 
   const acknowledge = async (alertId: string) => {
     if (!user) return;
+    if (actionBusyId) return;
+    setActionBusyId(alertId);
     try {
       await welfareService.setAlertStatus(alertId, "acknowledged");
       await welfareService.logAction(alertId, user.id, "acknowledged");
       await loadEverything();
     } catch (e) {
-      toast({ title: "Failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Failed";
+      toast({ title: "Failed", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
   const resolve = async (alertId: string) => {
     if (!user) return;
+    if (actionBusyId) return;
+    setActionBusyId(alertId);
     try {
       await welfareService.setAlertStatus(alertId, "resolved");
       await welfareService.logAction(alertId, user.id, "resolved");
       await loadEverything();
     } catch (e) {
-      toast({ title: "Failed", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Failed";
+      toast({ title: "Failed", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
@@ -161,6 +211,8 @@ const WelfarePage = () => {
       });
       return;
     }
+    if (actionBusyId) return;
+    setActionBusyId(row.user_id);
     try {
       const convId = await messagesService.openConversation(wasal.id, row.nearest_neighbor_user_id);
       await messagesService.send(
@@ -173,7 +225,10 @@ const WelfarePage = () => {
       }
       navigate(toChatThread(convId));
     } catch (e) {
-      toast({ title: "Couldn't notify neighbor", description: (e as Error).message, variant: "destructive" });
+      const message = e instanceof Error ? e.message : "Couldn't notify neighbor";
+      toast({ title: "Couldn't notify neighbor", description: message, variant: "destructive" });
+    } finally {
+      if (isMountedRef.current) setActionBusyId(null);
     }
   };
 
@@ -201,6 +256,7 @@ const WelfarePage = () => {
             onResolve={resolve}
             onNotifyNeighbor={notifyNeighbor}
             onChange={loadEverything}
+            busyId={actionBusyId}
           />
         )}
       </div>
@@ -276,6 +332,7 @@ const AdminSection = ({
   onResolve,
   onNotifyNeighbor,
   onChange,
+  busyId,
 }: {
   wasalId: string;
   rows: WelfareStatusRow[];
@@ -286,6 +343,7 @@ const AdminSection = ({
   onResolve: (alertId: string) => void;
   onNotifyNeighbor: (row: WelfareStatusRow) => void;
   onChange: () => void;
+  busyId: string | null;
 }) => {
   const alerts = useMemo(() => rows.filter((r) => !!r.open_alert_id), [rows]);
   const fine = useMemo(() => rows.filter((r) => !r.open_alert_id), [rows]);
@@ -341,6 +399,7 @@ const AdminSection = ({
                 variant="outline"
                 className="rounded-xl text-xs"
                 onClick={() => onNotifyNeighbor(r)}
+                disabled={busyId === r.user_id}
               >
                 Notify Neighbor
               </Button>
@@ -351,6 +410,7 @@ const AdminSection = ({
                     variant="ghost"
                     className="rounded-xl text-xs"
                     onClick={() => onAcknowledge(r.open_alert_id!)}
+                    disabled={busyId === r.open_alert_id}
                   >
                     Acknowledge
                   </Button>
@@ -359,6 +419,7 @@ const AdminSection = ({
                     variant="ghost"
                     className="rounded-xl text-xs"
                     onClick={() => onResolve(r.open_alert_id!)}
+                    disabled={busyId === r.open_alert_id}
                   >
                     Resolve
                   </Button>
