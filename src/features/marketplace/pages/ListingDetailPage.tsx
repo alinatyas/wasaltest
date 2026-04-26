@@ -154,6 +154,21 @@ const ListingDetailPage = () => {
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <AppHeader title="Listing" showBack />
+        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
+          <p className="text-sm font-semibold text-destructive">Couldn't load listing</p>
+          <p className="text-xs text-muted-foreground mt-1 break-words">{loadError}</p>
+          <Button onClick={() => void reload()} className="mt-5 rounded-xl">
+            Retry
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!listing) {
     return (
       <div className="flex flex-col h-full bg-background">
@@ -331,6 +346,7 @@ const ListingDetailPage = () => {
             </Button>
             <Button
               onClick={handleMarkSold}
+              disabled={actionBusy}
               className="rounded-xl h-12 font-semibold"
             >
               <CheckCircle2 size={14} className="mr-2" />
