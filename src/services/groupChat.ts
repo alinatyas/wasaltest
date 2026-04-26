@@ -2,6 +2,8 @@ import { supabase } from "@/lib/supabase";
 import type { Profile } from "@/shared/types/database";
 
 export type GroupMessageStatus = "visible" | "deleted_by_admin" | "deleted_by_author";
+export const GROUP_MESSAGE_PAGE_SIZE = 30;
+export const GROUP_MESSAGE_HARD_CAP = 120;
 
 export interface GroupConversation {
   id: string;
@@ -105,7 +107,7 @@ export const groupChatService = {
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(options.pageSize ?? 30);
+      .limit(Math.min(options.pageSize ?? GROUP_MESSAGE_PAGE_SIZE, GROUP_MESSAGE_HARD_CAP));
 
     if (options.before) {
       query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);
