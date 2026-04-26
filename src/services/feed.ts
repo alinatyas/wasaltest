@@ -12,6 +12,11 @@ export interface FeedCommentWithAuthor extends FeedComment {
 
 type AuthorLite = Pick<Profile, "id" | "display_name" | "avatar_url">;
 
+export interface FeedPageOptions {
+  before?: Pick<FeedPost, "created_at" | "id">;
+  pageSize?: number;
+}
+
 /**
  * Fetch profiles for the given user ids in a single query.
  * Returns a Map keyed by user id. Missing profiles map to null on the caller.
@@ -40,13 +45,21 @@ export const feedService = {
    * in some environments, which causes the entire feed to 400. We fetch
    * authors in a second query and stitch them client-side.
    */
-  async list(wasalId: string): Promise<FeedPostWithAuthor[]> {
-    const { data, error } = await supabase
+  async list(wasalId: string, options: FeedPageOptions = {}): Promise<FeedPostWithAuthor[]> {
+    let query = supabase
       .from("feed_posts")
       .select("*")
       .eq("wasal_id", wasalId)
       .order("pinned", { ascending: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(options.pageSize ?? 20);
+
+    if (options.before) {
+      query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
     const rows = (data ?? []) as FeedPost[];
     if (rows.length === 0) return [];
