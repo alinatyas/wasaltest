@@ -135,12 +135,11 @@ const isMarketplaceImage = (value: unknown): value is MarketplaceImage => {
 };
 
 const sign = async (path: string): Promise<string | null> => {
-  try {
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
-    return data?.signedUrl ?? null;
-  } catch {
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
+  if (error) {
     return null;
   }
+  return data?.signedUrl ?? null;
 };
 
 export const formatPrice = (cents: number, currency: MarketplaceCurrency): string => {
