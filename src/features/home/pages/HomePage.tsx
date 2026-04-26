@@ -108,12 +108,12 @@ const HomePage = () => {
   // G1 — Access guard: if user isn't an approved member of the active Wasal,
   // clear it and route them back to discovery.
   useEffect(() => {
-    if (!membershipChecked || !wasal) return;
+    if (!membershipChecked || !wasal || loadError) return;
     if (!membership || membership.status !== "approved") {
       setActive(null);
       navigate(ROUTES.findWasal, { replace: true });
     }
-  }, [membershipChecked, membership, wasal, setActive, navigate]);
+  }, [membershipChecked, membership, wasal, loadError, setActive, navigate]);
 
   // Realtime: refresh on any change to feed_posts in this Wasal.
   useEffect(() => {
@@ -178,7 +178,7 @@ const HomePage = () => {
   }
 
   // While we verify membership, render a minimal loader instead of Home chrome.
-  if (wasal && (!membershipChecked || !membership || membership.status !== "approved")) {
+  if (wasal && !loadError && (!membershipChecked || !membership || membership.status !== "approved")) {
     return (
       <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
         Loading…
