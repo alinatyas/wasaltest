@@ -14,6 +14,18 @@ import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
 import type { FeedComment, FeedPostType, WasalMembership } from "@/shared/types/database";
 
+const isFeedComment = (value: unknown): value is FeedComment => {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Record<string, unknown>;
+  return (
+    typeof row.id === "string" &&
+    typeof row.post_id === "string" &&
+    typeof row.author_id === "string" &&
+    typeof row.body === "string" &&
+    typeof row.created_at === "string"
+  );
+};
+
 const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string }> = {
   announcement: { label: "Announcement", icon: Megaphone, classes: "bg-primary/15 text-primary" },
   update: { label: "Update", icon: Calendar, classes: "bg-secondary text-foreground" },
@@ -34,6 +46,7 @@ const FeedPostDetail = () => {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [membership, setMembership] = useState<WasalMembership | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Initial load
@@ -41,6 +54,7 @@ const FeedPostDetail = () => {
     if (!id) return;
     let cancelled = false;
     setLoading(true);
+    setLoadError(null);
     Promise.all([feedService.getPost(id), feedService.listComments(id)])
       .then(([p, c]) => {
         if (cancelled) return;
@@ -48,7 +62,11 @@ const FeedPostDetail = () => {
         setComments(c);
       })
       .catch((e) => {
-        if (!cancelled) toast({ title: "Couldn't load post", description: (e as Error).message, variant: "destructive" });
+        if (!cancelled) {
+          const message = e instanceof Error ? e.message : "Couldn't load post";
+          setLoadError(message);
+          toast({ title: "Couldn't load post", description: message, variant: "destructive" });
+        }
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -67,15 +85,24 @@ const FeedPostDetail = () => {
       .channel(`feed_comments:${id}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "feed_comments", filter: `post_id=eq.${id}` },
-        () => { void feedService.listComments(id).then(setComments); },
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "feed_comments", filter: `post_id=eq.${id}` },
+        { event: "*", schema: "public", table: "feed_comments", filter: `post_id=eq.${id}` },
         (payload) => {
-          const removed = payload.old as FeedComment;
-          setComments((prev) => prev.filter((c) => c.id !== removed.id));
+          if (payload.eventType === "DELETE" && isFeedComment(payload.old)) {
+            const removed = payload.old;
+            setComments((prev) => prev.filter((c) => c.id !== removed.id));
+            return;
+          }
+          if (!isFeedComment(payload.new)) return;
+          void feedService.listComments(id).then((rows) => {
+            setComments((prev) => {
+              const byId = new Map(prev.map((c) => [c.id, c]));
+              for (const row of rows) byId.set(row.id, row);
+              return Array.from(byId.values()).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+            });
+          }).catch((error: unknown) => {
+            const message = error instanceof Error ? error.message : "Couldn't update replies";
+            toast({ title: "Couldn't update replies", description: message, variant: "destructive" });
+          });
         },
       )
       .subscribe();
@@ -130,6 +157,19 @@ const FeedPostDetail = () => {
       <div className="flex flex-col h-full bg-background">
         <AppHeader title="Post" showBack />
         <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading…</div>
+      </div>
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="flex flex-col h-full bg-background">
+        <AppHeader title="Post" showBack />
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 px-8 text-center text-sm text-muted-foreground">
+          <p className="text-destructive">Couldn't load post.</p>
+          <button type="button" onClick={() => window.location.reload()} className="text-xs font-medium text-primary">
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
