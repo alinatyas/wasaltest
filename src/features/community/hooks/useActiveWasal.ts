@@ -22,7 +22,15 @@ const toError = (error: unknown): Error => {
 const getMembershipStatus = (value: unknown): MembershipStatus | null => {
   if (!value || typeof value !== "object") return null;
   const record = value as Record<string, unknown>;
-  return typeof record.status === "string" ? (record.status as MembershipStatus) : null;
+  if (
+    record.status === "pending" ||
+    record.status === "approved" ||
+    record.status === "declined" ||
+    record.status === "removed"
+  ) {
+    return record.status;
+  }
+  return null;
 };
 
 const getMembershipWasalId = (value: unknown): string | null => {
@@ -110,11 +118,63 @@ export const useActiveWasal = (): UseActiveWasalResult => {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      void load();
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [load]);
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const channel = supabase
+      .channel(`active-wasal-membership-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "wasal_memberships", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const status = getMembershipStatus(payload.new);
+          const changedWasalId = getMembershipWasalId(payload.new) ?? getMembershipWasalId(payload.old);
+          const activeWasalId = localStorage.getItem(STORAGE_KEY);
+          if (changedWasalId && changedWasalId === activeWasalId && status !== "approved") {
+            localStorage.removeItem(STORAGE_KEY);
+            if (isMountedRef.current) setWasal(null);
+          }
+          void load();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "wasal_memberships", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const changedWasalId = getMembershipWasalId(payload.old);
+          const activeWasalId = localStorage.getItem(STORAGE_KEY);
+          if (changedWasalId && changedWasalId === activeWasalId) {
+            localStorage.removeItem(STORAGE_KEY);
+            if (isMountedRef.current) setWasal(null);
+          }
+          void load();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load, user]);
+
   const setActive = useCallback((w: Wasal | null) => {
     setWasal(w);
     if (w) localStorage.setItem(STORAGE_KEY, w.id);
     else localStorage.removeItem(STORAGE_KEY);
   }, []);
 
-  return { wasal, loading, setActive, refresh: load };
+  return { wasal, loading, error, setActive, refresh: load };
 };
