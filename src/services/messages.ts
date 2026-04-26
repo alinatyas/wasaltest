@@ -20,14 +20,25 @@ export const messagesService = {
     return data as unknown as string;
   },
 
-  async listMessages(conversationId: string): Promise<DirectMessage[]> {
-    const { data, error } = await supabase
+  async listMessages(
+    conversationId: string,
+    options: { before?: Pick<DirectMessage, "created_at" | "id">; pageSize?: number } = {},
+  ): Promise<DirectMessage[]> {
+    let query = supabase
       .from("direct_messages")
       .select("*")
       .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: true });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(options.pageSize ?? 30);
+
+    if (options.before) {
+      query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},id.lt.${options.before.id})`);
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
-    return data ?? [];
+    return [...(data ?? [])].reverse();
   },
 
   async send(conversationId: string, senderId: string, body: string): Promise<DirectMessage> {
