@@ -2,10 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Flag, TrendingUp, Check, X } from "lucide-react";
 import { AppHeader } from "@/shared/components/layout";
-import { useAuth } from "@/features/auth/AuthProvider";
-import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
-import { membershipsService } from "@/services/memberships";
-import { wasalsService } from "@/services/wasals";
+import { useAdminWasal } from "@/features/admin/hooks/useAdminWasal";
 import {
   moderationService,
   type ModerationAlert,
@@ -14,49 +11,15 @@ import {
 import { supabase } from "@/lib/supabase";
 import { toGroupChatThread } from "@/shared/constants/routes";
 import { toast } from "@/hooks/use-toast";
-import type { Wasal } from "@/shared/types/database";
 
 type Tab = ModerationAlertStatus | "all";
 
 const ModerationAlertsPage = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { wasal: activeWasal, setActive } = useActiveWasal();
-  const [adminWasal, setAdminWasal] = useState<Wasal | null>(null);
-  const [resolving, setResolving] = useState(true);
+  const { adminWasal, resolving } = useAdminWasal();
   const [tab, setTab] = useState<Tab>("open");
   const [alerts, setAlerts] = useState<ModerationAlert[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Resolve admin wasal (same pattern as AdminPage)
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (!user) return;
-      setResolving(true);
-      try {
-        const adminMemberships = await membershipsService.listMyAdminWasals(user.id);
-        const adminIds = new Set(adminMemberships.map((m) => m.wasal_id));
-        if (activeWasal && adminIds.has(activeWasal.id)) {
-          if (!cancelled) setAdminWasal(activeWasal);
-        } else if (adminMemberships.length > 0) {
-          const first = await wasalsService.getById(adminMemberships[0].wasal_id);
-          if (!cancelled) {
-            setAdminWasal(first);
-            if (first) setActive(first);
-          }
-        } else if (!cancelled) {
-          setAdminWasal(null);
-        }
-      } finally {
-        if (!cancelled) setResolving(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, activeWasal?.id]);
 
   // Load alerts + realtime
   useEffect(() => {

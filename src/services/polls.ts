@@ -113,7 +113,7 @@ export const pollsService = {
       _closes_at: input.closes_at ?? null,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   },
 
   async vote(pollId: string, optionId: string, userId: string): Promise<void> {

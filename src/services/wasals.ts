@@ -79,7 +79,7 @@ export const wasalsService = {
       .eq("status", "approved");
     if (error) throw error;
     return (data ?? [])
-      .map((row) => (row as unknown as { wasals: Wasal | null }).wasals)
+      .map((row) => row.wasals as Wasal | null)
       .filter((w): w is Wasal => Boolean(w));
   },
 };

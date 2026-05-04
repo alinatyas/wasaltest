@@ -4,7 +4,6 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AppHeader } from "@/shared/components/layout";
-import RequireWasalRole from "@/features/auth/RequireWasalRole";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { pollsService } from "@/services/polls";
 import { ROUTES } from "@/shared/constants/routes";
@@ -108,10 +107,6 @@ const AdminPollInner = () => {
   );
 };
 
-const AdminPoll = () => (
-  <RequireWasalRole level="admin" title="Create Poll">
-    <AdminPollInner />
-  </RequireWasalRole>
-);
+const AdminPoll = () => <AdminPollInner />;
 
 export default AdminPoll;

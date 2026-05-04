@@ -12,6 +12,14 @@ dist
 dist-ssr
 *.local
 
+# MCP config contains Supabase access token
+.mcp.json
+
+# Local env files
+.env
+.env.local
+.env.*.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

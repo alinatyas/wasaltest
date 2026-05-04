@@ -116,7 +116,7 @@ export const mosqueService = {
   async askImam(wasalId: string): Promise<string> {
     const { data, error } = await supabase.rpc("ask_imam", { _wasal_id: wasalId });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   },
 
   // ---------- Iftar signups ------------------------------------------

@@ -40,7 +40,7 @@ const NewScheduleEntry = () => {
     }
     membershipsService.getMyMembership(wasal.id, user.id).then((m) => {
       const ok = m?.role === "main_admin" || m?.role === "deputy_admin";
-      if (!ok) navigate("/mosque/schedule", { replace: true });
+      if (!ok) navigate(ROUTES.mosqueSchedule, { replace: true });
       else setAllowed(true);
     });
   }, [wasal, user, navigate]);
@@ -59,7 +59,7 @@ const NewScheduleEntry = () => {
         created_by: user.id,
       });
       toast({ title: "Entry added" });
-      navigate("/mosque/schedule");
+      navigate(ROUTES.mosqueSchedule);
     } catch (e) {
       toast({ title: "Failed to add", description: (e as Error).message, variant: "destructive" });
     } finally {

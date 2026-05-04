@@ -17,8 +17,6 @@ export const profileSchema = z.object({
   street_label: z.string().nullable(),
   zone_label: z.string().nullable(),
   skills: z.array(z.string()),
-  phone: z.string().nullable(),
-  email: z.string().nullable(),
   bio: z.string().nullable(),
   approx_lat: z.number().nullable(),
   approx_lng: z.number().nullable(),

@@ -1,20 +1,32 @@
 import type { Wasal as DbWasal } from "@/shared/types/database";
-import type { Wasal as CardWasal } from "@/shared/types";
 import type { WasalWithCount } from "@/services/wasals";
 import { DEFAULT_CENTER } from "./geo";
 
-const TYPE_LABELS: Record<DbWasal["gathering_point_type"], CardWasal["type"]> = {
+export type WasalCardType = "Mosque" | "Residential" | "Majlis" | "Social Center";
+
+/**
+ * View-model used by the community list/map components. Distinct from the
+ * DB row (`@/shared/types/database`.Wasal) which uses snake_case columns
+ * and lacks a member count.
+ */
+export interface WasalCard {
+  id: string;
+  name: string;
+  type: WasalCardType;
+  members: number;
+  zone: string;
+  lat: number;
+  lng: number;
+}
+
+const TYPE_LABELS: Record<DbWasal["gathering_point_type"], WasalCardType> = {
   mosque: "Mosque",
   majlis: "Majlis",
   social_center: "Social Center",
   residential: "Residential",
 };
 
-/**
- * Adapts the DB row shape into the legacy "card" shape used by list components.
- * Accepts either a plain Wasal or a WasalWithCount (member_count surfaced if present).
- */
-export const wasalToCard = (w: DbWasal | WasalWithCount): CardWasal => ({
+export const wasalToCard = (w: DbWasal | WasalWithCount): WasalCard => ({
   id: w.id,
   name: w.name,
   type: TYPE_LABELS[w.gathering_point_type],

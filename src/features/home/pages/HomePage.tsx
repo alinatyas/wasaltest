@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Bell, Settings, Heart, Megaphone, MapPin, Shield, MessageCircle,
-  HelpCircle, Calendar, Sparkles, Pin, MessageSquare, Moon, HandHeart, Image,
-  Store,
+  Heart, Megaphone, MapPin, Shield, MessageCircle,
+  HelpCircle, Calendar, HandHeart, Image, Store,
 } from "lucide-react";
 import { BottomNav } from "@/shared/components/layout";
 import { ROUTES, toFeedPost } from "@/shared/constants/routes";
@@ -14,10 +13,12 @@ import { feedService, type FeedPostWithAuthor } from "@/services/feed";
 import { membershipsService } from "@/services/memberships";
 import { supabase } from "@/lib/supabase";
 import PrayerCard from "@/features/mosque/components/PrayerCard";
-import { mosqueService } from "@/services/mosque";
+import HomeHeader from "@/features/home/components/HomeHeader";
+import QuickAction from "@/features/home/components/QuickAction";
+import MosqueQuickRow from "@/features/home/components/MosqueQuickRow";
+import FeedPostCard from "@/features/home/components/FeedPostCard";
 import { toast } from "@/hooks/use-toast";
-import { toChatThread } from "@/shared/constants/routes";
-import type { FeedPost, FeedPostType, WasalMembership } from "@/shared/types/database";
+import type { FeedPost, WasalMembership } from "@/shared/types/database";
 
 const isFeedPost = (value: unknown): value is FeedPost => {
   if (!value || typeof value !== "object") return false;
@@ -33,39 +34,6 @@ const isFeedPost = (value: unknown): value is FeedPost => {
 
 const sortFeedPosts = (rows: FeedPostWithAuthor[]) =>
   [...rows].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
-
-const TYPE_META: Record<FeedPostType, { label: string; icon: typeof Megaphone; classes: string; cardClasses: string }> = {
-  announcement: {
-    label: "Announcement",
-    icon: Megaphone,
-    classes: "bg-primary/15 text-primary",
-    cardClasses: "bg-primary/5 border-primary/30",
-  },
-  update: {
-    label: "Update",
-    icon: Calendar,
-    classes: "bg-secondary text-foreground",
-    cardClasses: "bg-card border-border",
-  },
-  welcome: {
-    label: "New member",
-    icon: Sparkles,
-    classes: "bg-accent/20 text-accent-foreground",
-    cardClasses: "bg-accent/5 border-accent/30",
-  },
-  question: {
-    label: "Question",
-    icon: HelpCircle,
-    classes: "bg-accent text-accent-foreground",
-    cardClasses: "bg-accent/5 border-accent/30",
-  },
-  system: {
-    label: "System",
-    icon: Sparkles,
-    classes: "bg-muted text-muted-foreground",
-    cardClasses: "bg-card border-border",
-  },
-};
 
 const HomePage = () => {
   const navigate = useNavigate();
@@ -261,119 +229,14 @@ const HomePage = () => {
             <p className="text-xs text-muted-foreground py-6 text-center">No posts yet. Stay tuned!</p>
           )}
           <div className="space-y-3">
-            {posts.map((p) => {
-              const meta = TYPE_META[p.type] ?? TYPE_META.announcement;
-              const TypeIcon = meta.icon;
-              return (
-                <article
-                  key={p.id}
-                  onClick={() => navigate(toFeedPost(p.id))}
-                  className={`rounded-xl p-4 shadow-sm border cursor-pointer active:scale-[0.99] transition-transform ${meta.cardClasses}`}
-                >
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold flex items-center gap-1 ${meta.classes}`}>
-                      <TypeIcon size={10} /> {meta.label}
-                    </span>
-                    {p.pinned && (
-                      <span className="text-[10px] bg-accent/20 text-accent px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
-                        <Pin size={10} /> Pinned
-                      </span>
-                    )}
-                  </div>
-                  {p.title && <h4 className="text-sm font-semibold text-foreground mt-1.5">{p.title}</h4>}
-                  <p className="text-xs text-foreground/90 mt-1 whitespace-pre-line line-clamp-4">{p.body}</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <p className="text-[10px] text-muted-foreground">
-                      {p.author?.display_name ?? "Member"} · {new Date(p.created_at).toLocaleDateString()}
-                    </p>
-                    <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                      <MessageSquare size={10} /> {p.comment_count ?? 0}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
+            {posts.map((p) => (
+              <FeedPostCard key={p.id} post={p} onClick={() => navigate(toFeedPost(p.id))} />
+            ))}
           </div>
         </div>
       </div>
 
       <BottomNav />
-    </div>
-  );
-};
-
-const HomeHeader = ({ title, greetingName }: { title: string; greetingName?: string }) => (
-  <div className="bg-primary px-4 py-3 flex items-center justify-between">
-    <div>
-      <p className="text-primary-foreground/70 text-xs">
-        Assalamu Alaikum {greetingName ? `, ${greetingName.split(" ")[0]}` : ""} 👋
-      </p>
-      <h1 className="text-primary-foreground font-bold text-base">{title}</h1>
-    </div>
-    <div className="flex gap-2">
-      <button className="w-9 h-9 bg-primary-foreground/10 rounded-full flex items-center justify-center" aria-label="Notifications">
-        <Bell size={18} className="text-primary-foreground" />
-      </button>
-      <button className="w-9 h-9 bg-primary-foreground/10 rounded-full flex items-center justify-center" aria-label="Settings">
-        <Settings size={18} className="text-primary-foreground" />
-      </button>
-    </div>
-  </div>
-);
-
-const QuickAction = ({
-  icon: Icon, label, onClick,
-}: { icon: typeof Bell; label: string; onClick: () => void }) => (
-  <button
-    onClick={onClick}
-    className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-card border border-border shadow-sm active:scale-95 transition-transform"
-  >
-    <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-primary/10 text-primary">
-      <Icon size={20} />
-    </div>
-    <span className="text-[10px] font-medium text-foreground">{label}</span>
-  </button>
-);
-
-/**
- * Mosque-only secondary row: Ask the Imam (private DM) + Mosque schedule.
- * Visible only when the active wasal is a mosque (gated by the parent).
- */
-const MosqueQuickRow = ({ wasalId }: { wasalId: string }) => {
-  const navigate = useNavigate();
-  const [opening, setOpening] = useState(false);
-
-  const askImam = async () => {
-    setOpening(true);
-    try {
-      const conv = await mosqueService.askImam(wasalId);
-      navigate(toChatThread(conv));
-    } catch (e) {
-      toast({
-        title: "Couldn't open Ask the Imam",
-        description: (e as Error).message,
-        variant: "destructive",
-      });
-    } finally {
-      setOpening(false);
-    }
-  };
-
-  return (
-    <div className="mx-4 mt-3 grid grid-cols-2 gap-2">
-      <button
-        onClick={askImam}
-        disabled={opening}
-        className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium disabled:opacity-60"
-      >
-        <Moon size={14} /> {opening ? "Opening…" : "Ask the Imam"}
-      </button>
-      <button
-        onClick={() => navigate("/mosque/schedule")}
-        className="flex items-center gap-2 p-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-medium"
-      >
-        <Calendar size={14} /> Mosque Schedule
-      </button>
     </div>
   );
 };

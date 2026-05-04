@@ -5,63 +5,22 @@ import { Button } from "@/components/ui/button";
 import { AppHeader } from "@/shared/components/layout";
 import { ROUTES } from "@/shared/constants/routes";
 import { useAuth } from "@/features/auth/AuthProvider";
-import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
-import { wasalsService } from "@/services/wasals";
+import { useAdminWasal } from "@/features/admin/hooks/useAdminWasal";
 import { membershipsService, type JoinRequestWithProfile } from "@/services/memberships";
 import { moderationService } from "@/services/moderation";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
-import type { Wasal } from "@/shared/types/database";
 
 const AdminPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { wasal: activeWasal, setActive } = useActiveWasal();
-
-  // The wasal the admin panel actually operates on. We pick the active wasal
-  // ONLY if the user is an admin there; otherwise we fall back to the first
-  // wasal where the user is admin. Prevents the panel from silently showing
-  // an empty list because localStorage points at a community the viewer is
-  // only a member of (or not a member of at all).
-  const [adminWasal, setAdminWasal] = useState<Wasal | null>(null);
-  const [resolving, setResolving] = useState(true);
+  const { adminWasal, resolving } = useAdminWasal();
 
   const [requests, setRequests] = useState<JoinRequestWithProfile[]>([]);
   const [memberCount, setMemberCount] = useState(0);
   const [openAlerts, setOpenAlerts] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Resolve which wasal this admin panel manages.
-  useEffect(() => {
-    let cancelled = false;
-    const resolve = async () => {
-      if (!user) return;
-      setResolving(true);
-      try {
-        const adminMemberships = await membershipsService.listMyAdminWasals(user.id);
-        const adminIds = new Set(adminMemberships.map((m) => m.wasal_id));
-
-        // Prefer the active wasal if the user is an admin there.
-        if (activeWasal && adminIds.has(activeWasal.id)) {
-          if (!cancelled) setAdminWasal(activeWasal);
-        } else if (adminMemberships.length > 0) {
-          const first = await wasalsService.getById(adminMemberships[0].wasal_id);
-          if (!cancelled) {
-            setAdminWasal(first);
-            if (first) setActive(first);
-          }
-        } else if (!cancelled) {
-          setAdminWasal(null);
-        }
-      } finally {
-        if (!cancelled) setResolving(false);
-      }
-    };
-    void resolve();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, activeWasal?.id]);
 
   const refresh = useMemo(
     () => async () => {
@@ -110,14 +69,10 @@ const AdminPage = () => {
 
     const onFocus = () => void refresh();
     window.addEventListener("focus", onFocus);
-    // Polling safety net (8s) — guarantees admin sees new requests even if
-    // Realtime publication isn't configured for these tables.
-    const interval = window.setInterval(() => void refresh(), 8000);
 
     return () => {
       void supabase.removeChannel(channel);
       window.removeEventListener("focus", onFocus);
-      window.clearInterval(interval);
     };
   }, [adminWasal, refresh]);
 

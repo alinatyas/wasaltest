@@ -9,6 +9,8 @@ type MutableProfileFields = Pick<
 
 export type ProfileUpdateInput = Partial<MutableProfileFields>;
 
+export type ProfileLite = Pick<Profile, "id" | "display_name" | "avatar_url">;
+
 export const profilesService = {
   async getById(id: string): Promise<Profile | null> {
     const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
@@ -42,5 +44,24 @@ export const profilesService = {
     const { data, error } = await supabase.from("profiles").select("*").in("id", ids);
     if (error) throw error;
     return (data ?? []).map(validateProfile);
+  },
+
+  /**
+   * Lightweight bulk fetch — returns only the columns needed for chat
+   * bubbles, feed-post authors, and event creators. Use this when you
+   * don't need the full Profile (skills, location, privacy flags, etc.)
+   * and would otherwise issue one query per row.
+   */
+  async fetchLite(ids: string[]): Promise<Map<string, ProfileLite>> {
+    const map = new Map<string, ProfileLite>();
+    const unique = Array.from(new Set(ids.filter(Boolean)));
+    if (unique.length === 0) return map;
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id,display_name,avatar_url")
+      .in("id", unique);
+    if (error) throw error;
+    for (const p of data ?? []) map.set(p.id, p);
+    return map;
   },
 };

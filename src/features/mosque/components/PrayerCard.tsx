@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Moon, Bell, ChevronRight } from "lucide-react";
+import { ROUTES } from "@/shared/constants/routes";
 import { mosqueService } from "@/services/mosque";
 import { usePrayerTimes } from "../hooks/usePrayerTimes";
 import {
@@ -50,7 +51,7 @@ export const PrayerCard = ({ wasal }: PrayerCardProps) => {
           </p>
         </div>
         <button
-          onClick={() => navigate("/mosque/notifications")}
+          onClick={() => navigate(ROUTES.mosqueNotifications)}
           className="w-8 h-8 rounded-full bg-primary-foreground/10 flex items-center justify-center"
           aria-label="Prayer notification settings"
         >
@@ -103,7 +104,7 @@ export const PrayerCard = ({ wasal }: PrayerCardProps) => {
           Source: {source === "mosque" ? "mosque location" : source === "device" ? "your location" : "default (Makkah)"}
         </span>
         <button
-          onClick={() => navigate("/mosque/schedule")}
+          onClick={() => navigate(ROUTES.mosqueSchedule)}
           className="flex items-center gap-0.5 font-medium text-primary-foreground/90"
         >
           Schedule <ChevronRight size={12} />

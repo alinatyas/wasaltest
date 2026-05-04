@@ -1,9 +1,9 @@
 import { Users, ChevronRight, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { Wasal } from "@/shared/types";
+import type { WasalCard } from "../utils/wasalAdapter";
 
 interface WasalListItemProps {
-  wasal: Wasal;
+  wasal: WasalCard;
   distance?: string;
   showBadge?: boolean;
   onClick: () => void;
