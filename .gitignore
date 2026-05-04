@@ -15,8 +15,10 @@ dist-ssr
 # MCP config contains Supabase access token
 .mcp.json
 
-# Local env files
-.env
+# Local env files (note: .env is intentionally tracked for the Lovable
+# preview, which doesn't have a project-level env-var injection mechanism.
+# Only the publishable anon key lives in there — never commit a service
+# role key.)
 .env.local
 .env.*.local
 
