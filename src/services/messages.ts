@@ -21,7 +21,7 @@ export const messagesService = {
       _other_user: otherUserId,
     });
     if (error) throw error;
-    return data as unknown as string;
+    return data;
   },
 
   async listMessages(

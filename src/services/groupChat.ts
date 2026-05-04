@@ -1,5 +1,4 @@
 import { supabase } from "@/lib/supabase";
-import type { Profile } from "@/shared/types/database";
 
 export type GroupMessageStatus = "visible" | "deleted_by_admin" | "deleted_by_author";
 export const GROUP_MESSAGE_PAGE_SIZE = 30;
@@ -144,15 +143,4 @@ export const groupChatService = {
     if (error) throw error;
   },
 
-  /** Fetch sender profiles for the given message senders. */
-  async senderProfiles(senderIds: string[]): Promise<Map<string, Pick<Profile, "id" | "display_name" | "avatar_url">>> {
-    if (senderIds.length === 0) return new Map();
-    const ids = Array.from(new Set(senderIds));
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, display_name, avatar_url")
-      .in("id", ids);
-    if (error) throw error;
-    return new Map((data ?? []).map((p) => [p.id, p]));
-  },
 };

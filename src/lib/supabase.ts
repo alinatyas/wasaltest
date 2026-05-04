@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/shared/types/supabase";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -11,13 +12,11 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 }
 
 /**
- * Single shared Supabase client.
- * Use this everywhere — never call createClient() in feature code.
- *
- * We intentionally use the untyped client; entity types live in
- * `src/shared/types/database.ts` and are applied at the service boundary.
+ * Single shared Supabase client. Use this everywhere — never call
+ * createClient() in feature code. Schema-aware via the generated Database
+ * type, so `from()` / `rpc()` calls return correctly typed rows.
  */
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,

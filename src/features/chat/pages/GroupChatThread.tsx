@@ -11,9 +11,9 @@ import {
 } from "@/services/groupChat";
 import { moderationService } from "@/services/moderation";
 import { membershipsService } from "@/services/memberships";
+import { profilesService, type ProfileLite } from "@/services/profiles";
 import { supabase } from "@/lib/supabase";
 import { toast } from "@/hooks/use-toast";
-import type { Profile } from "@/shared/types/database";
 
 type LocalGroupMessage = GroupMessage & { tempId?: string; pending?: boolean };
 
@@ -63,9 +63,7 @@ const GroupChatThread = () => {
   const { wasal } = useActiveWasal();
   const [conv, setConv] = useState<GroupConversation | null>(null);
   const [messages, setMessages] = useState<LocalGroupMessage[]>([]);
-  const [profiles, setProfiles] = useState<
-    Map<string, Pick<Profile, "id" | "display_name" | "avatar_url">>
-  >(new Map());
+  const [profiles, setProfiles] = useState<Map<string, ProfileLite>>(new Map());
   const [isAdmin, setIsAdmin] = useState(false);
   const [input, setInput] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -98,7 +96,7 @@ const GroupChatThread = () => {
         if (cancelled) return;
         setMessages(msgs);
         setIsAdmin(!!mine && (mine.role === "main_admin" || mine.role === "deputy_admin"));
-        const p = await groupChatService.senderProfiles(msgs.map((m) => m.sender_id));
+        const p = await profilesService.fetchLite(msgs.map((m) => m.sender_id));
         if (!cancelled) setProfiles(p);
       } catch (e) {
         if (!cancelled) {
@@ -131,7 +129,7 @@ const GroupChatThread = () => {
               return prev;
             });
             if (needsProfile) {
-              const p = await groupChatService.senderProfiles([msg.sender_id]);
+              const p = await profilesService.fetchLite([msg.sender_id]);
               if (isMountedRef.current) setProfiles((prev) => new Map([...prev, ...p]));
             }
           } else if (payload.eventType === "UPDATE" && isGroupMessage(payload.new)) {

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { AppHeader } from "@/shared/components/layout";
-import RequireWasalRole from "@/features/auth/RequireWasalRole";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { auditService, type AdminAuditEntry, type AdminAuditAction } from "@/services/audit";
 import { profilesService } from "@/services/profiles";
@@ -116,10 +115,6 @@ const ActivityLogInner = () => {
   );
 };
 
-const ActivityLogPage = () => (
-  <RequireWasalRole level="admin" title="Activity Log">
-    <ActivityLogInner />
-  </RequireWasalRole>
-);
+const ActivityLogPage = () => <ActivityLogInner />;
 
 export default ActivityLogPage;

@@ -78,7 +78,7 @@ const MosqueSchedule = () => {
         title="Mosque Schedule"
         showBack
         rightAction={isAdmin ? (
-          <button onClick={() => navigate("/mosque/schedule/new")} className="p-1" aria-label="Add entry">
+          <button onClick={() => navigate(ROUTES.mosqueScheduleNew)} className="p-1" aria-label="Add entry">
             <Plus size={20} />
           </button>
         ) : undefined}

@@ -21,8 +21,6 @@ export interface Profile {
   street_label: string | null;
   zone_label: string | null;
   skills: string[];
-  phone: string | null;
-  email: string | null;
   bio: string | null;
   approx_lat: number | null;
   approx_lng: number | null;

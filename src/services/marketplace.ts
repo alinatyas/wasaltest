@@ -139,6 +139,7 @@ const isMarketplaceImage = (value: unknown): value is MarketplaceImage => {
 const sign = async (path: string): Promise<string | null> => {
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL);
   if (error) {
+    console.warn(`[marketplace.sign] couldn't sign "${path}":`, error.message);
     return null;
   }
   return data?.signedUrl ?? null;

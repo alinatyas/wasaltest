@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Profile } from "@/shared/types/database";
+import { profilesService, type ProfileLite } from "@/services/profiles";
 
 export type EventType =
   | "wedding"
@@ -48,7 +48,7 @@ export interface EventWithStats extends CommunityEventRow {
   audience_type: EventAudienceType;
   audience_count: number; // total invited (or wasal-member count for all_members)
   stats: EventStats;
-  creator: Pick<Profile, "id" | "display_name" | "avatar_url"> | null;
+  creator: ProfileLite | null;
 }
 
 export interface CreateEventInput {
@@ -65,18 +65,6 @@ export interface CreateEventInput {
   target_user_ids?: string[];
 }
 
-async function fetchAuthors(ids: string[]): Promise<Map<string, Pick<Profile, "id" | "display_name" | "avatar_url">>> {
-  const map = new Map<string, Pick<Profile, "id" | "display_name" | "avatar_url">>();
-  const unique = Array.from(new Set(ids.filter(Boolean)));
-  if (unique.length === 0) return map;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id,display_name,avatar_url")
-    .in("id", unique);
-  if (error) throw error;
-  for (const p of data ?? []) map.set(p.id, p as Pick<Profile, "id" | "display_name" | "avatar_url">);
-  return map;
-}
 
 export const eventsService = {
   /**
@@ -152,22 +140,23 @@ export const eventsService = {
       audByEvent.set(row.event_id, cur);
     }
 
-    // Stats per event via RPC (one round trip per event — small N expected).
+    // Stats per event in a single batch RPC call.
     const statsByEvent = new Map<string, EventStats>();
-    await Promise.all(
-      ids.map(async (eid) => {
-        const { data: s } = await supabase.rpc("get_event_stats", { _event_id: eid });
-        const row = Array.isArray(s) ? s[0] : s;
-        statsByEvent.set(eid, {
-          attending_count: row?.attending_count ?? 0,
-          regrets_count: row?.regrets_count ?? 0,
-          my_response: (row?.my_response as EventRsvpStatus | null) ?? null,
-          is_invited: row?.is_invited ?? false,
-        });
-      }),
+    const { data: statsRows, error: statsError } = await supabase.rpc(
+      "get_event_stats_batch",
+      { _event_ids: ids },
     );
+    if (statsError) throw statsError;
+    for (const row of statsRows ?? []) {
+      statsByEvent.set(row.event_id, {
+        attending_count: row.attending_count ?? 0,
+        regrets_count: row.regrets_count ?? 0,
+        my_response: (row.my_response as EventRsvpStatus | null) ?? null,
+        is_invited: row.is_invited ?? false,
+      });
+    }
 
-    const creators = await fetchAuthors(rows.map((r) => r.created_by));
+    const creators = await profilesService.fetchLite(rows.map((r) => r.created_by));
 
     return rows.map((r) => {
       const aud = audByEvent.get(r.id) ?? { type: "all_members" as EventAudienceType, count: -1 };

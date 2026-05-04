@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Crown, Shield, ArrowDownCircle, ArrowUpCircle, RefreshCcw } from "lucide-react";
 import { AppHeader } from "@/shared/components/layout";
-import RequireWasalRole from "@/features/auth/RequireWasalRole";
 import { useActiveWasal } from "@/features/community/hooks/useActiveWasal";
 import { useAuth } from "@/features/auth/AuthProvider";
 import { membershipsService, type MemberWithProfile } from "@/services/memberships";
@@ -194,10 +193,6 @@ const ManageAdminsInner = () => {
   );
 };
 
-const ManageAdminsPage = () => (
-  <RequireWasalRole level="main_admin" title="Manage Admins">
-    <ManageAdminsInner />
-  </RequireWasalRole>
-);
+const ManageAdminsPage = () => <ManageAdminsInner />;
 
 export default ManageAdminsPage;

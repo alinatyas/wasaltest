@@ -40,7 +40,6 @@ const OnboardingSuccess = () => {
         account_type: accountType,
         street_label: streetLabel.trim() || null,
         skills,
-        email: user.email ?? null,
       });
       toast({ title: "Profile created", description: "Now let's find your community." });
       navigate(ROUTES.findWasal, { replace: true });

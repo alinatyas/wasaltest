@@ -1,16 +1,15 @@
 import { supabase } from "@/lib/supabase";
-import type { FeedComment, FeedPost, Profile } from "@/shared/types/database";
+import { profilesService, type ProfileLite } from "@/services/profiles";
+import type { FeedComment, FeedPost } from "@/shared/types/database";
 
 export interface FeedPostWithAuthor extends FeedPost {
-  author: Pick<Profile, "id" | "display_name" | "avatar_url"> | null;
+  author: ProfileLite | null;
   comment_count?: number;
 }
 
 export interface FeedCommentWithAuthor extends FeedComment {
-  author: Pick<Profile, "id" | "display_name" | "avatar_url"> | null;
+  author: ProfileLite | null;
 }
-
-type AuthorLite = Pick<Profile, "id" | "display_name" | "avatar_url">;
 
 export interface FeedPageOptions {
   before?: Pick<FeedPost, "created_at" | "id">;
@@ -19,23 +18,6 @@ export interface FeedPageOptions {
 
 export const FEED_PAGE_SIZE = 20;
 export const FEED_HARD_CAP = 100;
-
-/**
- * Fetch profiles for the given user ids in a single query.
- * Returns a Map keyed by user id. Missing profiles map to null on the caller.
- */
-async function fetchAuthors(ids: string[]): Promise<Map<string, AuthorLite>> {
-  const map = new Map<string, AuthorLite>();
-  const unique = Array.from(new Set(ids.filter(Boolean)));
-  if (unique.length === 0) return map;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id,display_name,avatar_url")
-    .in("id", unique);
-  if (error) throw error;
-  for (const p of data ?? []) map.set(p.id, p as AuthorLite);
-  return map;
-}
 
 export const feedService = {
   /**
@@ -67,21 +49,22 @@ export const feedService = {
     const rows = (data ?? []) as FeedPost[];
     if (rows.length === 0) return [];
 
-    const authors = await fetchAuthors(rows.map((r) => r.author_id).filter(Boolean) as string[]);
+    const authors = await profilesService.fetchLite(rows.map((r) => r.author_id).filter(Boolean) as string[]);
 
-    // Best-effort comment counts in a single query.
+    // Best-effort comment counts in a single query. Surface failures so a
+    // broken policy / missing column doesn't silently zero every count.
     const ids = rows.map((p) => p.id);
     const countByPost = new Map<string, number>();
-    try {
-      const { data: counts } = await supabase
-        .from("feed_comments")
-        .select("post_id")
-        .in("post_id", ids);
+    const { data: counts, error: countsError } = await supabase
+      .from("feed_comments")
+      .select("post_id")
+      .in("post_id", ids);
+    if (countsError) {
+      console.warn("[feed.list] couldn't load comment counts:", countsError.message);
+    } else {
       for (const row of counts ?? []) {
         countByPost.set(row.post_id, (countByPost.get(row.post_id) ?? 0) + 1);
       }
-    } catch {
-      // ignore — comment counts are non-critical
     }
 
     return rows.map((p) => ({
@@ -100,7 +83,7 @@ export const feedService = {
     if (error) throw error;
     if (!data) return null;
     const post = data as FeedPost;
-    const authors = post.author_id ? await fetchAuthors([post.author_id]) : new Map();
+    const authors = post.author_id ? await profilesService.fetchLite([post.author_id]) : new Map();
     return { ...post, author: (post.author_id && authors.get(post.author_id)) || null };
   },
 
@@ -200,7 +183,7 @@ export const feedService = {
     if (error) throw error;
     const rows = (data ?? []) as FeedComment[];
     if (rows.length === 0) return [];
-    const authors = await fetchAuthors(rows.map((r) => r.author_id).filter(Boolean) as string[]);
+    const authors = await profilesService.fetchLite(rows.map((r) => r.author_id).filter(Boolean) as string[]);
     return rows.map((c) => ({
       ...c,
       author: (c.author_id && authors.get(c.author_id)) || null,
